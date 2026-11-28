@@ -39,6 +39,10 @@ service cloud.firestore {
       return id is string && id.size() >= 4 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidRoomCode(code) {
+      return code is string && code.size() >= 5 && code.size() <= 8 && code.matches('^[A-Z0-9]+$');
+    }
+
     function isOwner(userId) {
       return isVerifiedUser() && request.auth.uid == userId;
     }
@@ -234,6 +238,153 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHeadToHeadRoom(data, roomCode) {
+      return data.keys().hasAll([
+          'roomCode',
+          'status',
+          'topicId',
+          'topicTitle',
+          'difficulty',
+          'pregameCount',
+          'questionIds',
+          'roundNumber',
+          'hostClientId',
+          'hostName',
+          'hostTeamId',
+          'hostScore',
+          'hostQuarter',
+          'hostCorrect',
+          'hostIncorrect',
+          'hostQProgress',
+          'hostContinued',
+          'hostFinished',
+          'guestClientId',
+          'guestName',
+          'guestTeamId',
+          'guestScore',
+          'guestQuarter',
+          'guestCorrect',
+          'guestIncorrect',
+          'guestQProgress',
+          'guestContinued',
+          'guestFinished',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomCode',
+          'status',
+          'topicId',
+          'topicTitle',
+          'difficulty',
+          'pregameCount',
+          'questionIds',
+          'roundNumber',
+          'hostClientId',
+          'hostName',
+          'hostTeamId',
+          'hostScore',
+          'hostQuarter',
+          'hostCorrect',
+          'hostIncorrect',
+          'hostQProgress',
+          'hostContinued',
+          'hostFinished',
+          'guestClientId',
+          'guestName',
+          'guestTeamId',
+          'guestScore',
+          'guestQuarter',
+          'guestCorrect',
+          'guestIncorrect',
+          'guestQProgress',
+          'guestContinued',
+          'guestFinished',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidRoomCode(data.roomCode)
+        && data.roomCode == roomCode
+        && data.status is string
+        && data.status.size() <= 16
+        && data.status in ['WAITING', 'PREGAME', 'PLAYING', 'FINISHED']
+        && data.topicId is string
+        && data.topicId.size() >= 1
+        && data.topicId.size() <= 128
+        && data.topicTitle is string
+        && data.topicTitle.size() >= 1
+        && data.topicTitle.size() <= 160
+        && data.difficulty is string
+        && data.difficulty.size() <= 16
+        && data.difficulty in ['ROOKIE', 'PRO', 'ALL_PRO', 'ALL_MADDEN']
+        && data.pregameCount is int
+        && data.pregameCount in [1, 3, 5]
+        && data.questionIds is list
+        && data.questionIds.size() >= 1
+        && data.questionIds.size() <= 5
+        && data.questionIds[0] is string
+        && data.questionIds[0].size() >= 1
+        && data.questionIds[0].size() <= 80
+        && data.roundNumber is int
+        && data.roundNumber >= 1
+        && data.roundNumber <= 99
+        && data.hostClientId is string
+        && data.hostClientId.size() >= 8
+        && data.hostClientId.size() <= 64
+        && data.hostClientId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.hostName is string
+        && data.hostName.size() >= 1
+        && data.hostName.size() <= 24
+        && data.hostTeamId is string
+        && data.hostTeamId.size() >= 2
+        && data.hostTeamId.size() <= 5
+        && data.hostTeamId.matches('^[A-Z0-9]+$')
+        && data.hostScore is int
+        && data.hostScore >= 0
+        && data.hostScore <= 300
+        && data.hostQuarter is int
+        && data.hostQuarter >= 1
+        && data.hostQuarter <= 5
+        && data.hostCorrect is int
+        && data.hostCorrect >= 0
+        && data.hostCorrect <= 200
+        && data.hostIncorrect is int
+        && data.hostIncorrect >= 0
+        && data.hostIncorrect <= 200
+        && data.hostQProgress is int
+        && data.hostQProgress >= 0
+        && data.hostQProgress <= 5
+        && data.hostContinued is bool
+        && data.hostFinished is bool
+        && data.guestClientId is string
+        && data.guestClientId.size() <= 64
+        && data.guestClientId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.guestName is string
+        && data.guestName.size() <= 24
+        && data.guestTeamId is string
+        && data.guestTeamId.size() <= 5
+        && data.guestTeamId.matches('^[A-Z0-9]*$')
+        && data.guestScore is int
+        && data.guestScore >= 0
+        && data.guestScore <= 300
+        && data.guestQuarter is int
+        && data.guestQuarter >= 1
+        && data.guestQuarter <= 5
+        && data.guestCorrect is int
+        && data.guestCorrect >= 0
+        && data.guestCorrect <= 200
+        && data.guestIncorrect is int
+        && data.guestIncorrect >= 0
+        && data.guestIncorrect <= 200
+        && data.guestQProgress is int
+        && data.guestQProgress >= 0
+        && data.guestQProgress <= 5
+        && data.guestContinued is bool
+        && data.guestFinished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================
     // COLLECTION MATCH BLOCKS
     // =========================================================
@@ -352,6 +503,108 @@ service cloud.firestore {
       allow delete: if isValidTopicId(topicId)
         && isTeacherAdmin()
         && existing().ownerUid == request.auth.uid;
+    }
+
+    match /headToHeadRooms/{roomCode} {
+      // Room-code-gated 2P sync: exact room code required, list disabled, zero PII stored
+      allow get: if isValidRoomCode(roomCode);
+      allow list: if false;
+
+      allow create: if isValidRoomCode(roomCode)
+        && isValidHeadToHeadRoom(incoming(), roomCode)
+        && incoming().status == 'WAITING'
+        && incoming().guestClientId == ''
+        && incoming().hostScore == 0
+        && incoming().guestScore == 0
+        && incoming().hostCorrect == 0
+        && incoming().hostIncorrect == 0
+        && incoming().guestCorrect == 0
+        && incoming().guestIncorrect == 0
+        && incoming().hostQProgress == 0
+        && incoming().guestQProgress == 0
+        && incoming().hostContinued == false
+        && incoming().guestContinued == false
+        && incoming().hostFinished == false
+        && incoming().guestFinished == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidRoomCode(roomCode)
+        && isValidHeadToHeadRoom(incoming(), roomCode)
+        && incoming().roomCode == existing().roomCode
+        && incoming().hostClientId == existing().hostClientId
+        && incoming().roundNumber == existing().roundNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isTeacherAdmin()
+          || (
+            existing().status != 'FINISHED'
+            && (
+              // Action 1: Player 2 joins open room
+              (
+                existing().status == 'WAITING'
+                && existing().guestClientId == ''
+                && incoming().guestClientId != ''
+                && incoming().status == 'WAITING'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'guestClientId',
+                  'guestName',
+                  'guestTeamId',
+                  'updatedAt'
+                ])
+              )
+              ||
+              // Action 2: Lobby team/topic updates & Host starting PREGAME
+              (
+                existing().status == 'WAITING'
+                && incoming().guestClientId == existing().guestClientId
+                && incoming().status in ['WAITING', 'PREGAME']
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status',
+                  'topicId',
+                  'topicTitle',
+                  'difficulty',
+                  'pregameCount',
+                  'questionIds',
+                  'hostName',
+                  'hostTeamId',
+                  'guestName',
+                  'guestTeamId',
+                  'updatedAt'
+                ])
+              )
+              ||
+              // Action 3: Fair-start pregame answers, Continue sync, live score & completion
+              (
+                existing().status in ['PREGAME', 'PLAYING']
+                && incoming().guestClientId == existing().guestClientId
+                && incoming().status in ['PREGAME', 'PLAYING', 'FINISHED']
+                && (incoming().status != 'FINISHED' || (incoming().hostFinished == true && incoming().guestFinished == true))
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status',
+                  'hostScore',
+                  'guestScore',
+                  'hostQuarter',
+                  'guestQuarter',
+                  'hostCorrect',
+                  'guestCorrect',
+                  'hostIncorrect',
+                  'guestIncorrect',
+                  'hostQProgress',
+                  'guestQProgress',
+                  'hostContinued',
+                  'guestContinued',
+                  'hostFinished',
+                  'guestFinished',
+                  'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidRoomCode(roomCode) && isTeacherAdmin();
     }
   }
 }

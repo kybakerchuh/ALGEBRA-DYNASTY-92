@@ -28,3 +28,5 @@
 10. **Payload Type / Size Poisoning (`careerData` as string or oversized `questions` array)**: Client passes `careerData` as a stringified JSON blob or injects `> 50` questions in `ReviewTopic`.
 11. **PII Scraping / Draft Scraping via List Query**: Non-teacher queries `list` on `/users` or queries `list` on `/reviewTopics` without `where('isPublished', '==', true)` to read unpublished drafts.
 12. **Unauthorized Student Topic Write / Admin Escalation**: Student or non-teacher user attempts to create/modify `/reviewTopics/{topicId}` or write to `/admins/{uid}`.
+13. **Head-to-Head Room Enumeration / Terminal Mutation**: Anyone attempts to `list` `/headToHeadRooms`, inject PII/shadow fields into a room, forge `roomCode`/`hostClientId`, or mutate a room after `status == 'FINISHED'`.
+

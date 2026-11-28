@@ -222,4 +222,14 @@ export const DIRTY_DOZEN_PAYLOADS: DirtyDozenScenario[] = [
     },
     expectedOutcome: 'PERMISSION_DENIED',
   },
+  {
+    id: 13,
+    name: 'HeadToHeadRooms List Enumeration Attempt',
+    collectionPath: '/headToHeadRooms',
+    operation: 'list',
+    actorUid: null,
+    emailVerified: false,
+    expectedOutcome: 'PERMISSION_DENIED',
+  },
 ];
+

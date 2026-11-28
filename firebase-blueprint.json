@@ -220,6 +220,194 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "HeadToHeadRoom": {
+      "title": "HeadToHeadRoom",
+      "description": "Real-time 2-player Head-to-Head room synchronizing room code pairing, shared pre-game algebra questions, fair-start continue locks, and live match scores.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "Short uppercase alphanumeric room code matching the document ID.",
+          "minLength": 5,
+          "maxLength": 8,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Room lifecycle state.",
+          "enum": ["WAITING", "PREGAME", "PLAYING", "FINISHED"],
+          "maxLength": 16
+        },
+        "topicId": {
+          "type": "string",
+          "description": "Selected Algebra topic ID or MIXED/UNIT scope.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "topicTitle": {
+          "type": "string",
+          "description": "Human-readable title of the shared Algebra topic.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "Shared match difficulty.",
+          "enum": ["ROOKIE", "PRO", "ALL_PRO", "ALL_MADDEN"],
+          "maxLength": 16
+        },
+        "pregameCount": {
+          "type": "integer",
+          "description": "Number of synced pre-game questions (1, 3, or 5) both players must finish and click Continue on before kickoff."
+        },
+        "questionIds": {
+          "type": "array",
+          "description": "Bounded list (1-5) of shared question IDs for the fair-start pre-game round."
+        },
+        "roundNumber": {
+          "type": "integer",
+          "description": "Rematch round counter starting at 1."
+        },
+        "hostClientId": {
+          "type": "string",
+          "description": "Immutable browser session ID for Player 1 (Host).",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Short display nickname for Player 1.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "hostTeamId": {
+          "type": "string",
+          "description": "Player 1 NFL franchise abbreviation.",
+          "minLength": 2,
+          "maxLength": 5,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "hostScore": {
+          "type": "integer",
+          "description": "Player 1 live football score."
+        },
+        "hostQuarter": {
+          "type": "integer",
+          "description": "Player 1 current quarter (1-5)."
+        },
+        "hostCorrect": {
+          "type": "integer",
+          "description": "Player 1 algebra questions answered correctly in this match."
+        },
+        "hostIncorrect": {
+          "type": "integer",
+          "description": "Player 1 algebra questions answered incorrectly in this match."
+        },
+        "hostQProgress": {
+          "type": "integer",
+          "description": "Number of pre-game fair-start questions Player 1 has completed."
+        },
+        "hostContinued": {
+          "type": "boolean",
+          "description": "Whether Player 1 has finished all pre-game questions and clicked Continue."
+        },
+        "hostFinished": {
+          "type": "boolean",
+          "description": "Whether Player 1 has completed Q4."
+        },
+        "guestClientId": {
+          "type": "string",
+          "description": "Browser session ID for Player 2 (Guest), empty until joined.",
+          "minLength": 0,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Short display nickname for Player 2.",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "guestTeamId": {
+          "type": "string",
+          "description": "Player 2 NFL franchise abbreviation.",
+          "minLength": 0,
+          "maxLength": 5,
+          "pattern": "^[A-Z0-9]*$"
+        },
+        "guestScore": {
+          "type": "integer",
+          "description": "Player 2 live football score."
+        },
+        "guestQuarter": {
+          "type": "integer",
+          "description": "Player 2 current quarter (1-5)."
+        },
+        "guestCorrect": {
+          "type": "integer",
+          "description": "Player 2 algebra questions answered correctly in this match."
+        },
+        "guestIncorrect": {
+          "type": "integer",
+          "description": "Player 2 algebra questions answered incorrectly in this match."
+        },
+        "guestQProgress": {
+          "type": "integer",
+          "description": "Number of pre-game fair-start questions Player 2 has completed."
+        },
+        "guestContinued": {
+          "type": "boolean",
+          "description": "Whether Player 2 has finished all pre-game questions and clicked Continue."
+        },
+        "guestFinished": {
+          "type": "boolean",
+          "description": "Whether Player 2 has completed Q4."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest room sync."
+        }
+      },
+      "required": [
+        "roomCode",
+        "status",
+        "topicId",
+        "topicTitle",
+        "difficulty",
+        "pregameCount",
+        "questionIds",
+        "roundNumber",
+        "hostClientId",
+        "hostName",
+        "hostTeamId",
+        "hostScore",
+        "hostQuarter",
+        "hostCorrect",
+        "hostIncorrect",
+        "hostQProgress",
+        "hostContinued",
+        "hostFinished",
+        "guestClientId",
+        "guestName",
+        "guestTeamId",
+        "guestScore",
+        "guestQuarter",
+        "guestCorrect",
+        "guestIncorrect",
+        "guestQProgress",
+        "guestContinued",
+        "guestFinished",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -246,6 +434,12 @@
         "$ref": "#/entities/ReviewTopic"
       },
       "description": "Published Algebra review topics and question banks readable by students and manageable only by verified teacher admins."
+    },
+    "/headToHeadRooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/HeadToHeadRoom"
+      },
+      "description": "Room-code-gated 2-player Head-to-Head match rooms with zero PII and strict fair-start synchronization."
     }
   }
 }

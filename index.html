@@ -71,6 +71,7 @@
     .btn-gold  { background: #eab308; color: #090d16; }
     .btn-red   { background: #dc2626; color: #ffffff; }
     .btn-slate { background: #334155; color: #f8fafc; }
+    .btn-purple { background: #7e22ce; color: #ffffff; }
 
     .scanlines {
       background: linear-gradient(
@@ -810,6 +811,162 @@
     </div>
   </div>
 
+  <!-- Head-to-Head 2P Room Code Lobby Modal -->
+  <div id="overlay-h2h-lobby" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center p-3 sm:p-5 z-[60]">
+    <div class="pixel-box-gold max-w-4xl w-full p-4 sm:p-6 bg-slate-950 flex flex-col max-h-[92dvh] min-w-0">
+      <div class="flex items-center justify-between gap-2 border-b-2 border-slate-700 pb-3 mb-3 shrink-0">
+        <div>
+          <div class="text-sm sm:text-lg text-purple-300 font-bold">HEAD TO HEAD &bull; 2-PLAYER MODE</div>
+          <div class="text-[10px] sm:text-xs text-slate-300">CREATE OR ENTER A ROOM CODE &bull; BOTH PLAYERS MUST FINISH &amp; CLICK CONTINUE BEFORE KICKOFF</div>
+        </div>
+        <button id="btn-close-h2h-lobby" class="pixel-btn btn-red px-3 py-1.5 text-xs shrink-0">CLOSE</button>
+      </div>
+
+      <div id="h2h-lobby-error" class="hidden mb-3 pixel-box bg-rose-950/90 border-rose-500 px-3 py-2 text-xs text-rose-200 shrink-0"></div>
+
+      <div class="overflow-y-auto flex-1 space-y-4 pr-1 min-h-0" style="-webkit-overflow-scrolling:touch; touch-action:pan-y;">
+        <!-- Entry / Setup View: Name + Team + Create Room OR Enter Room Code -->
+        <div id="h2h-setup-view" class="space-y-4">
+          <div class="pixel-box bg-slate-900 p-3 sm:p-4 space-y-3">
+            <div class="text-xs sm:text-sm text-yellow-300 font-bold">STEP 1: YOUR PLAYER INFO</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block space-y-1">
+                <span class="block text-[10px] sm:text-xs text-slate-300">YOUR NAME / NICKNAME</span>
+                <input id="inp-h2h-name" type="text" maxlength="24" placeholder="Enter your name..." class="w-full bg-slate-950 border-2 border-slate-600 focus:border-yellow-400 outline-none px-3 py-2 text-xs sm:text-sm text-white select-text" style="user-select:text;-webkit-user-select:text;" />
+              </label>
+              <label class="block space-y-1">
+                <span class="block text-[10px] sm:text-xs text-slate-300">YOUR NFL TEAM</span>
+                <select id="sel-h2h-team" class="w-full bg-slate-950 border-2 border-slate-600 focus:border-yellow-400 outline-none px-3 py-2 text-xs sm:text-sm text-white"></select>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+            <!-- Option 1: Create Room Code -->
+            <div class="pixel-box bg-slate-900 p-3.5 sm:p-4 flex flex-col justify-between gap-3 border-emerald-500/70">
+              <div class="space-y-3">
+                <div class="text-xs sm:text-sm text-emerald-400 font-bold">Create a Game code</div>
+                <div class="text-[10px] sm:text-xs text-slate-300">Generate a 5-character code for your opponent to join.</div>
+
+                <div class="bg-slate-950 border border-slate-700 p-2.5 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-[9px] text-sky-300">ALGEBRA TOPIC</div>
+                    <div id="h2h-create-topic-label" class="text-[11px] sm:text-xs text-yellow-300 truncate">MIXED REVIEW</div>
+                  </div>
+                  <button id="btn-h2h-create-pick-topic" type="button" class="pixel-btn btn-blue px-2.5 py-1.5 text-[9px] sm:text-[10px] shrink-0">PICK TOPIC</button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="block space-y-1">
+                    <span class="block text-[9px] text-slate-300">DIFFICULTY</span>
+                    <select id="sel-h2h-diff" class="w-full bg-slate-950 border-2 border-slate-600 px-2 py-1.5 text-[10px] sm:text-xs text-white">
+                      <option value="ROOKIE">ROOKIE</option>
+                      <option value="PRO" selected>PRO</option>
+                      <option value="ALL_PRO">ALL-PRO</option>
+                      <option value="ALL_MADDEN">ALL-MADDEN</option>
+                    </select>
+                  </label>
+                  <label class="block space-y-1">
+                    <span class="block text-[9px] text-slate-300">FAIR-START QUESTIONS</span>
+                    <select id="sel-h2h-pregame-count" class="w-full bg-slate-950 border-2 border-slate-600 px-2 py-1.5 text-[10px] sm:text-xs text-white">
+                      <option value="1">1 QUESTION</option>
+                      <option value="3" selected>3 QUESTIONS</option>
+                      <option value="5">5 QUESTIONS</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <button id="btn-h2h-create-room" type="button" class="pixel-btn btn-green w-full py-3 text-xs sm:text-sm">
+                CREATE ROOM CODE
+              </button>
+            </div>
+
+            <!-- Option 2: Enter Room Code -->
+            <div class="pixel-box bg-slate-900 p-3.5 sm:p-4 flex flex-col justify-between gap-3 border-sky-500/70">
+              <div class="space-y-3">
+                <div class="text-xs sm:text-sm text-sky-300 font-bold">Already have a game code? Enter below</div>
+                <div class="text-[10px] sm:text-xs text-slate-300">Type in the room code created by Player 1 to pair up head to head.</div>
+
+                <label class="block space-y-1.5 pt-1">
+                  <span class="block text-[10px] text-slate-300">ROOM CODE</span>
+                  <input id="inp-h2h-room-code" type="text" maxlength="8" autocomplete="off" placeholder="TYPE CODE (E.G. K7M4P)" class="w-full bg-slate-950 border-2 border-sky-500 focus:border-yellow-400 outline-none px-3 py-3 text-base sm:text-xl tracking-widest text-center uppercase text-yellow-300 select-text" style="user-select:text;-webkit-user-select:text;" />
+                </label>
+              </div>
+
+              <button id="btn-h2h-join-room" type="button" class="pixel-btn btn-blue w-full py-3 text-xs sm:text-sm">
+                JOIN WITH CODE
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waiting / Staging View (Once Room Created or Joined) -->
+        <div id="h2h-room-view" class="hidden space-y-4">
+          <div class="pixel-box bg-slate-900 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 border-purple-400">
+            <div>
+              <div class="text-[10px] text-purple-300">SHARE THIS ROOM CODE WITH YOUR OPPONENT</div>
+              <div class="flex items-center gap-3 mt-1">
+                <span id="h2h-room-code-display" class="text-2xl sm:text-4xl text-yellow-300 tracking-widest select-text" style="user-select:text;-webkit-user-select:text;">-----</span>
+                <button id="btn-h2h-copy-code" type="button" class="pixel-btn btn-gold px-2.5 py-1.5 text-[10px]">COPY</button>
+              </div>
+            </div>
+            <div class="text-left sm:text-right space-y-1 text-[10px] sm:text-xs">
+              <div id="h2h-room-round-badge" class="text-emerald-300 font-bold">ROUND 1</div>
+              <div id="h2h-room-rules-summary" class="text-slate-300">TOPIC: MIXED &bull; PRO &bull; 3 FAIR-START Qs</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="h2h-host-card" class="pixel-box bg-slate-900 p-3.5 space-y-1.5"></div>
+            <div id="h2h-guest-card" class="pixel-box bg-slate-900 p-3.5 space-y-1.5"></div>
+          </div>
+
+          <div id="h2h-host-controls" class="hidden pixel-box bg-slate-900 p-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-[10px] sm:text-xs text-slate-300">HOST SETTINGS: Change topic or fair-start count before kickoff</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-h2h-lobby-pick-topic" type="button" class="pixel-btn btn-blue px-2.5 py-1.5 text-[10px]">CHANGE TOPIC</button>
+              <select id="sel-h2h-lobby-pregame" class="bg-slate-950 border-2 border-slate-600 px-2 py-1 text-[10px] text-white">
+                <option value="1">1 FAIR-START Q</option>
+                <option value="3">3 FAIR-START Qs</option>
+                <option value="5">5 FAIR-START Qs</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="btn-h2h-leave-room" type="button" class="pixel-btn btn-red px-4 py-2.5 text-xs">LEAVE ROOM</button>
+            <div class="flex-1 flex justify-end">
+              <button id="btn-h2h-start-match" type="button" class="hidden pixel-btn btn-green px-6 py-3 text-xs sm:text-sm">
+                START HEAD-TO-HEAD
+              </button>
+              <div id="h2h-guest-waiting-msg" class="hidden px-4 py-2.5 bg-slate-900 border-2 border-sky-500 text-sky-300 text-[10px] sm:text-xs text-center">
+                CONNECTED! WAITING FOR HOST TO START...
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fair-Start Continue Sync Lock Overlay -->
+  <div id="overlay-h2h-sync" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center p-4 z-[55]">
+    <div class="pixel-box-gold max-w-xl w-full p-5 sm:p-6 bg-slate-950 text-center space-y-4">
+      <div class="inline-block px-3 py-1 bg-purple-700 text-white text-[10px] sm:text-xs font-bold">FAIR START SYNC LOCK</div>
+      <div class="text-lg sm:text-2xl text-yellow-300 font-bold">WAITING FOR OPPONENT</div>
+      <div class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+        Gameplay will begin automatically once BOTH players finish answering the starting questions and click <span class="text-emerald-400 font-bold">CONTINUE</span>!
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+        <div id="h2h-sync-host-card" class="pixel-box bg-slate-900 p-3 space-y-1"></div>
+        <div id="h2h-sync-guest-card" class="pixel-box bg-slate-900 p-3 space-y-1"></div>
+      </div>
+      <div id="h2h-sync-footer-note" class="text-[11px] text-sky-300 animate-pulse">SYNCING LIVE WITH ROOM...</div>
+      <button id="btn-h2h-sync-quit" type="button" class="pixel-btn btn-red px-4 py-2 text-[10px]">LEAVE MATCH</button>
+    </div>
+  </div>
+
   <!-- =========================================================
        SCREEN 1: RETRO TITLE SCREEN
        ========================================================= -->
@@ -881,6 +1038,12 @@
         </button>
         <button id="btn-quick-play" class="pixel-btn btn-gold flex-1 py-3.5 sm:py-5 px-6 text-sm sm:text-base lg:text-lg">
           QUICK PLAY
+        </button>
+      </div>
+      <div class="mt-3 w-full max-w-2xl">
+        <button id="btn-head-to-head" class="pixel-btn btn-purple w-full py-3 sm:py-4 px-6 text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2">
+          <span>HEAD TO HEAD</span>
+          <span class="px-2 py-0.5 bg-slate-950/60 border border-purple-300/60 text-[10px] sm:text-xs text-yellow-300">2P ROOM CODE</span>
         </button>
       </div>
       <div id="cloud-player-id-bar" class="mt-3 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3 text-[10px] sm:text-xs text-slate-300 text-center max-w-3xl">
@@ -1028,6 +1191,20 @@
           <button id="btn-pause-game" class="pixel-btn btn-slate px-2 sm:px-2.5 py-1.5 sm:py-2 text-[9px] sm:text-xs">QUIT</button>
         </div>
       </div>
+    </div>
+
+    <!-- Off-Field Head-to-Head Live Opponent Strip -->
+    <div id="h2h-scoreboard-strip" class="hidden bg-slate-900 border-b-2 border-purple-500 px-2.5 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-xs z-20">
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-0.5 bg-purple-700 text-white font-bold">H2H ROOM: <span id="h2h-hud-code">-----</span></span>
+        <span id="h2h-hud-round" class="text-slate-300">RD 1</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 sm:gap-4 font-bold">
+        <span id="h2h-hud-me" class="text-emerald-300">YOU: 0 PTS (✓0/✗0)</span>
+        <span class="text-slate-500">VS</span>
+        <span id="h2h-hud-opp" class="text-amber-300">OPPONENT: 0 PTS (Q1 &bull; ✓0/✗0)</span>
+      </div>
+      <div id="h2h-hud-status" class="text-[9px] sm:text-[11px] text-sky-300">LIVE MATCH</div>
     </div>
 
     <!-- Field Canvas Container -->
@@ -1181,12 +1358,16 @@
 
       <!-- Post-Game Summary Overlay -->
       <div id="overlay-postgame" class="hidden absolute inset-0 bg-black/85 flex items-center justify-center p-4 z-40">
-        <div class="pixel-box-gold max-w-md w-full p-5 text-center bg-slate-900">
+        <div class="pixel-box-gold max-w-md w-full p-5 text-center bg-slate-900 max-h-[90dvh] overflow-y-auto">
           <div id="postgame-result" class="text-lg sm:text-xl text-yellow-400 mb-2">VICTORY!</div>
           <div id="postgame-score" class="text-xs sm:text-sm text-white mb-3">BILLS 24 - 17 CHIEFS</div>
+          <div id="h2h-postgame-panel" class="hidden pixel-box bg-purple-950/60 border-purple-400 p-3 text-[10px] sm:text-xs text-left space-y-1.5 mb-3"></div>
           <div id="postgame-boxscore" class="pixel-box bg-slate-950 p-2.5 text-[8px] text-left space-y-1.5 mb-3"></div>
           <div id="postgame-rewards" class="pixel-box bg-slate-800 p-3 text-[9px] text-left space-y-2 mb-4"></div>
-          <button id="btn-postgame-done" class="pixel-btn btn-green w-full py-3 text-xs">RETURN TO FRANCHISE</button>
+          <div class="flex flex-col gap-2">
+            <button id="btn-postgame-rematch" class="hidden pixel-btn btn-purple w-full py-2.5 text-xs">REMATCH (NEXT ROUND)</button>
+            <button id="btn-postgame-done" class="pixel-btn btn-green w-full py-3 text-xs">RETURN TO FRANCHISE</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1194,6 +1375,7 @@
 
   <script type="module" src="/src/firebaseSaveBridge.ts"></script>
   <script type="module" src="/src/algebraTopicsBridge.ts"></script>
+  <script type="module" src="/src/headToHeadBridge.ts"></script>
 
   <script>
     /* =========================================================
@@ -3225,6 +3407,19 @@
       }
       recordLifetimeReviewAnswer(q, isCorrect);
 
+      if (match && match.isHeadToHead) {
+        if (activeQuestionState.triggerType === 'H2H_PREGAME') {
+          if (isCorrect) match.h2hPregameCorrect = (match.h2hPregameCorrect || 0) + 1;
+          const totalAsked = match.stats?.review?.asked || 0;
+          const totalCorr = match.stats?.review?.correct || 0;
+          const totalInc = Math.max(0, totalAsked - totalCorr);
+          window.__h2hBridge?.reportPregameProgress((activeQuestionState.h2hIndex || 0) + 1, totalCorr, totalInc);
+        } else {
+          syncH2HStateNow(false);
+        }
+        updateH2HScoreboardStrip();
+      }
+
       if (isCorrect) sfx.playCatch();
       else sfx.playTurnover();
 
@@ -3252,7 +3447,9 @@
       fbExp.innerHTML = expHtml;
       fbReward.textContent = isCorrect
         ? `BONUS EARNED: ${activeQuestionState.bonusDesc}`
-        : 'NO PENALTY — PLAY CONTINUES ON CONTINUE.';
+        : (activeQuestionState.triggerType === 'H2H_PREGAME'
+            ? 'CLICK CONTINUE TO PROCEED TO FAIR START SYNC.'
+            : 'NO PENALTY — PLAY CONTINUES ON CONTINUE.');
       fbReward.className = isCorrect ? 'text-yellow-300 font-bold' : 'text-slate-400';
       fbBox.classList.remove('hidden');
     }
@@ -3264,7 +3461,7 @@
       const modal = document.getElementById('overlay-algebra-question');
       if (modal) modal.classList.add('hidden');
       if (match && match.phase === 'QUESTION_PAUSE') {
-        match.phase = 'PLAY_OVER';
+        match.phase = state.triggerType === 'H2H_PREGAME' ? 'H2H_SYNC_PAUSE' : 'PLAY_OVER';
       }
       if (typeof state.onContinue === 'function') {
         state.onContinue(state.isCorrect);
@@ -3288,6 +3485,9 @@
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
+
+      const switchTopicBtn = document.getElementById('btn-aq-switch-topic');
+      if (switchTopicBtn) switchTopicBtn.classList.toggle('hidden', Boolean(match && match.isHeadToHead));
 
       document.getElementById('aq-trigger-badge').textContent = badgeText || triggerType;
       document.getElementById('aq-topic-label').textContent = `TOPIC: ${q.topicTitle || getSelectedTopicDisplayName()}`;
@@ -6442,8 +6642,9 @@ function ensureCareerSeasonIntegrity() {
       canvas.height = wrap.clientHeight || (window.innerHeight - 56);
     }
 
-    function startMatch(userTeamId, cpuTeamId, isQuickPlay = false, weekNum = null, poMeta = null, userIsHome = true) {
-      if (!userUniformChoice) {
+    function startMatch(userTeamId, cpuTeamId, isQuickPlay = false, weekNum = null, poMeta = null, userIsHome = true, h2hConfig = null) {
+      const effectiveUniChoice = h2hConfig ? (userIsHome ? 'HOME' : 'AWAY') : userUniformChoice;
+      if (!effectiveUniChoice) {
         showToast('SELECT HOME OR AWAY UNIFORM FIRST!');
         return;
       }
@@ -6451,16 +6652,16 @@ function ensureCareerSeasonIntegrity() {
       const cpuTeam = getUserTeam(cpuTeamId);
       const diff = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.PRO;
 
-      const userUni = buildTeamUniform(userTeam, userUniformChoice);
+      const userUni = buildTeamUniform(userTeam, effectiveUniChoice);
       // Ensure high-contrast uniform separation for CPU opponent
-      let cpuMode = userUniformChoice === 'HOME' ? 'AWAY' : 'HOME';
-      if (userUniformChoice === 'HOME' && userTeam.primary === cpuTeam.primary) {
+      let cpuMode = effectiveUniChoice === 'HOME' ? 'AWAY' : 'HOME';
+      if (effectiveUniChoice === 'HOME' && userTeam.primary === cpuTeam.primary) {
         cpuMode = 'AWAY';
       }
       const cpuUni = buildTeamUniform(cpuTeam, cpuMode);
 
       let roster = [];
-      if (!isQuickPlay && career && career.teamId === userTeamId) {
+      if (!isQuickPlay && !h2hConfig && career && career.teamId === userTeamId) {
         roster = career.roster;
       } else {
         roster = generateFullNoLinemanRoster(userTeam);
@@ -6499,7 +6700,15 @@ function ensureCareerSeasonIntegrity() {
       };
 
       match = {
-        isQuickPlay,
+        isQuickPlay: Boolean(isQuickPlay || h2hConfig),
+        isHeadToHead: Boolean(h2hConfig),
+        h2hRole: h2hConfig ? h2hConfig.role : null,
+        h2hRoomCode: h2hConfig ? h2hConfig.roomCode : null,
+        h2hRound: h2hConfig ? h2hConfig.roundNumber : 1,
+        h2hMyName: h2hConfig ? h2hConfig.myName : 'YOU',
+        h2hOppName: h2hConfig ? h2hConfig.oppName : 'OPPONENT',
+        h2hPregameCount: h2hConfig ? h2hConfig.pregameCount : 0,
+        h2hPregameCorrect: 0,
         weekNum,
         poMeta,
         userIsHome,
@@ -6523,7 +6732,7 @@ function ensureCareerSeasonIntegrity() {
         down: 1,
         ydLineNum: 25,
         stamina: 100,
-        phase: 'PLAYCALL',
+        phase: h2hConfig ? 'H2H_SYNC_PAUSE' : 'PLAYCALL',
         currentPlay: null,
         selectedDefenderId: 'LB_1',
         defConceptKey: 'COVER_2',
@@ -6542,10 +6751,19 @@ function ensureCareerSeasonIntegrity() {
         easyPatMeter: false
       };
 
-      ['overlay-playcall', 'overlay-def-playcall', 'overlay-presnap', 'overlay-def-presnap', 'overlay-kick', 'overlay-sim', 'overlay-postgame', 'overlay-boxscore'].forEach(id => {
+      ['overlay-playcall', 'overlay-def-playcall', 'overlay-presnap', 'overlay-def-presnap', 'overlay-kick', 'overlay-sim', 'overlay-postgame', 'overlay-boxscore', 'overlay-h2h-sync'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
+
+      const h2hStrip = document.getElementById('h2h-scoreboard-strip');
+      if (h2hStrip) h2hStrip.classList.toggle('hidden', !match.isHeadToHead);
+
+      const gameTopicBtn = document.getElementById('btn-game-topic');
+      if (gameTopicBtn) {
+        gameTopicBtn.disabled = Boolean(match.isHeadToHead);
+        gameTopicBtn.title = match.isHeadToHead ? 'Head-to-Head room topic is synced by Host' : 'Select or Change Algebra Topic';
+      }
 
       const homeT = userIsHome ? userTeam : cpuTeam;
       const awayT = userIsHome ? cpuTeam : userTeam;
@@ -6559,7 +6777,11 @@ function ensureCareerSeasonIntegrity() {
 
       switchScreen('screen-game');
       updateGameHUD();
-      openPlaycallOverlay();
+      if (match.isHeadToHead) {
+        updateH2HScoreboardStrip();
+      } else {
+        openPlaycallOverlay();
+      }
     }
 
     function updateGameHUD() {
@@ -7974,6 +8196,10 @@ function ensureCareerSeasonIntegrity() {
         match.stats.cpu.q[qIdx] += pts;
       }
       updateGameHUD();
+      if (match.isHeadToHead && side === 'USER') {
+        syncH2HStateNow(false);
+        updateH2HScoreboardStrip();
+      }
     }
 
     function beginDefensiveSeries(keepSpot = false) {
@@ -8063,6 +8289,10 @@ function ensureCareerSeasonIntegrity() {
           match.quarter += 1;
           match.clock = 120;
           updateGameHUD();
+          if (match.isHeadToHead) {
+            syncH2HStateNow(false);
+            updateH2HScoreboardStrip();
+          }
           if (endedQ === 2) {
             match.phase = 'HALFTIME';
             document.getElementById('sim-title').textContent = 'HALFTIME REPORT';
@@ -8093,6 +8323,10 @@ function ensureCareerSeasonIntegrity() {
                 if (!match.isQuickPlay && career) career.cc += 1;
               }
               updateGameHUD();
+              if (match.isHeadToHead) {
+                syncH2HStateNow(false);
+                updateH2HScoreboardStrip();
+              }
               match.phase = 'HALFTIME';
               document.getElementById('sim-title').textContent = 'HALFTIME REPORT';
               document.getElementById('sim-log').innerHTML = `
@@ -8123,6 +8357,10 @@ function ensureCareerSeasonIntegrity() {
               match.firstDownLine = Math.max(10, Math.min(110, match.los + d * 10));
             }
             updateGameHUD();
+            if (match.isHeadToHead) {
+              syncH2HStateNow(false);
+              updateH2HScoreboardStrip();
+            }
             triggerBanner(`START OF Q${match.quarter}`, 1000);
             if (typeof resumeFn === 'function') resumeFn();
             else openPlaycallOverlay();
@@ -8186,7 +8424,17 @@ function ensureCareerSeasonIntegrity() {
       `;
 
       const rewardsEl = document.getElementById('postgame-rewards');
-      if (!match.isQuickPlay && career) {
+      if (match.isHeadToHead) {
+        syncH2HStateNow(true);
+        rewardsEl.innerHTML = `<div class="text-purple-300 font-bold">HEAD-TO-HEAD MATCH COMPLETE!</div><div>YOUR RESULT HAS BEEN SYNCED TO ROOM <span class="text-yellow-300">${escapeHtmlGame(match.h2hRoomCode || '')}</span>.</div>`;
+        renderH2HPostgamePanel();
+        const doneBtn = document.getElementById('btn-postgame-done');
+        if (doneBtn) doneBtn.textContent = 'LEAVE ROOM & RETURN TO TITLE';
+      } else if (!match.isQuickPlay && career) {
+        document.getElementById('h2h-postgame-panel')?.classList.add('hidden');
+        document.getElementById('btn-postgame-rematch')?.classList.add('hidden');
+        const doneBtn = document.getElementById('btn-postgame-done');
+        if (doneBtn) doneBtn.textContent = 'RETURN TO FRANCHISE';
         const ccEarned = won ? (2 + getCombinedFacilityBonuses().winCcBonus) : 1;
         career.cc += ccEarned;
         recordMatchResultToCareer(match.userScore, match.cpuScore, match.cpuTeam.id, match.weekNum, match.poMeta, match.userIsHome);
@@ -8196,6 +8444,10 @@ function ensureCareerSeasonIntegrity() {
           <div>SEASON RECORD UPDATED IN STANDINGS</div>
         `;
       } else {
+        document.getElementById('h2h-postgame-panel')?.classList.add('hidden');
+        document.getElementById('btn-postgame-rematch')?.classList.add('hidden');
+        const doneBtn = document.getElementById('btn-postgame-done');
+        if (doneBtn) doneBtn.textContent = 'RETURN TO TITLE';
         rewardsEl.innerHTML = `<div class="text-sky-300">EXHIBITION QUICK PLAY COMPLETE!</div>`;
       }
 
@@ -9714,8 +9966,10 @@ function ensureCareerSeasonIntegrity() {
     window.addEventListener('keydown', (e) => {
       keys[e.code] = true;
 
-      // Algebra Question / Topic Picker / Lifetime Stats / Teacher Sync / Password modal keyboard controls
+      // Algebra Question / Topic Picker / Lifetime Stats / Teacher Sync / Password / H2H modal keyboard controls
       const passwordOpen = !document.getElementById('overlay-review-password')?.classList.contains('hidden');
+      const h2hLobbyOpen = !document.getElementById('overlay-h2h-lobby')?.classList.contains('hidden');
+      const h2hSyncOpen = !document.getElementById('overlay-h2h-sync')?.classList.contains('hidden');
       const lifetimeStatsOpen = !document.getElementById('overlay-lifetime-stats')?.classList.contains('hidden');
       const teacherOpen = !document.getElementById('overlay-teacher-sync')?.classList.contains('hidden');
       const pickerOpen = !document.getElementById('overlay-topic-picker')?.classList.contains('hidden');
@@ -9734,6 +9988,17 @@ function ensureCareerSeasonIntegrity() {
           else if (pickerOpen) closeTopicPickerModal();
           else if (teacherOpen) window.__algebraReviewBridge?.closeTeacherSync?.();
         }
+        return;
+      }
+
+      if (h2hLobbyOpen) {
+        if (e.code === 'Escape') {
+          closeH2HLobbyModal();
+        }
+        return;
+      }
+
+      if (h2hSyncOpen) {
         return;
       }
 
@@ -10264,18 +10529,24 @@ function ensureCareerSeasonIntegrity() {
 
     const handleQuitGame = () => {
       sfx.playClick();
+      const wasH2H = match ? match.isHeadToHead : false;
       const wasQuick = match ? match.isQuickPlay : true;
+      cleanupH2HMatchUi();
+      if (wasH2H) window.__h2hBridge?.leaveRoom?.();
       match = null;
-      if (!wasQuick && career) openHub('office');
+      if (!wasQuick && !wasH2H && career) openHub('office');
       else switchScreen('screen-title');
     };
     document.getElementById('btn-pause-game').addEventListener('click', handleQuitGame);
 
     document.getElementById('btn-postgame-done').addEventListener('click', () => {
       sfx.playClick();
+      const wasH2H = match ? match.isHeadToHead : false;
       const wasQuick = match ? match.isQuickPlay : true;
+      cleanupH2HMatchUi();
+      if (wasH2H) window.__h2hBridge?.leaveRoom?.();
       match = null;
-      if (!wasQuick && career) openHub('office');
+      if (!wasQuick && !wasH2H && career) openHub('office');
       else switchScreen('screen-title');
     });
 
@@ -10478,6 +10749,750 @@ function ensureCareerSeasonIntegrity() {
       continueFromAlgebraQuestion();
     });
 
+    /* =========================================================
+       12. HEAD-TO-HEAD 2P ROOM CODE & FAIR-START SYNC ENGINE
+       ========================================================= */
+    let h2hCreateTopicId = selectedTopicId || 'MIXED';
+    let h2hPickingForLobby = false;
+    let h2hLaunchedMatchKey = '';
+    let h2hStartedGameplayKey = '';
+    let h2hRematchPollTimer = null;
+
+    function getTopicDisplayNameById(topicId) {
+      if (!topicId || topicId === 'MIXED') return 'MIXED REVIEW (ALL TOPICS)';
+      if (topicId.startsWith('UNIT:')) return `CATEGORY: ${topicId.slice(5)}`;
+      const found = getAllReviewTopics().find(t => t.topicId === topicId);
+      return found ? found.topicTitle : topicId;
+    }
+
+    function pickQuestionIdsForTopic(topicId, count) {
+      const allTopics = getAllReviewTopics();
+      let topics = allTopics;
+      if (topicId && topicId !== 'MIXED') {
+        if (topicId.startsWith('UNIT:')) {
+          const uName = topicId.slice(5);
+          const unitMatches = allTopics.filter(t => t.unitName === uName);
+          if (unitMatches.length) topics = unitMatches;
+        } else {
+          const found = allTopics.find(t => t.topicId === topicId);
+          if (found) topics = [found];
+        }
+      }
+      const pool = [];
+      topics.forEach(t => {
+        (t.questions || []).forEach(q => {
+          if (q && q.id && q.prompt && Array.isArray(q.choices) && q.choices.length === 4) {
+            pool.push(q.id);
+          }
+        });
+      });
+      if (!pool.length) return ['ost_se_1'];
+      for (let i = pool.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const picked = [];
+      for (let i = 0; i < count; i += 1) {
+        picked.push(pool[i % pool.length]);
+      }
+      return picked;
+    }
+
+    function findReviewQuestionById(qId) {
+      if (!qId) return null;
+      const allTopics = getAllReviewTopics();
+      for (const t of allTopics) {
+        const found = (t.questions || []).find(q => q && q.id === qId);
+        if (found && found.prompt && Array.isArray(found.choices) && found.choices.length === 4) {
+          return { ...found, topicId: t.topicId, topicTitle: t.topicTitle };
+        }
+      }
+      return null;
+    }
+
+    function syncH2HStateNow(finished = false) {
+      if (!match || !match.isHeadToHead) return;
+      const rev = match.stats?.review || { asked: 0, correct: 0 };
+      const correct = rev.correct || 0;
+      const incorrect = Math.max(0, (rev.asked || 0) - correct);
+      window.__h2hBridge?.syncGameplayState?.({
+        score: match.userScore || 0,
+        quarter: match.quarter || 1,
+        correct,
+        incorrect,
+        finished: Boolean(finished)
+      });
+    }
+
+    function cleanupH2HMatchUi() {
+      if (h2hRematchPollTimer) {
+        clearInterval(h2hRematchPollTimer);
+        h2hRematchPollTimer = null;
+      }
+      document.getElementById('overlay-h2h-sync')?.classList.add('hidden');
+      document.getElementById('h2h-scoreboard-strip')?.classList.add('hidden');
+      document.getElementById('h2h-postgame-panel')?.classList.add('hidden');
+      document.getElementById('btn-postgame-rematch')?.classList.add('hidden');
+      const switchTopicBtn = document.getElementById('btn-aq-switch-topic');
+      if (switchTopicBtn) switchTopicBtn.classList.remove('hidden');
+      const gameTopicBtn = document.getElementById('btn-game-topic');
+      if (gameTopicBtn) gameTopicBtn.disabled = false;
+    }
+
+    function populateH2HTeamSelect() {
+      const sel = document.getElementById('sel-h2h-team');
+      if (!sel || sel.options.length > 0) return;
+      sel.innerHTML = TEAMS.map(t => `<option value="${escapeHtmlGame(t.id)}">${escapeHtmlGame(t.id)} — ${escapeHtmlGame(t.city)} ${escapeHtmlGame(t.name)}</option>`).join('');
+      sel.value = 'BUF';
+    }
+
+    function setH2HLobbyError(msg) {
+      const errEl = document.getElementById('h2h-lobby-error');
+      if (!errEl) return;
+      if (!msg) {
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+      } else {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function updateH2HTopicLabelUI() {
+      const lbl = document.getElementById('h2h-create-topic-label');
+      if (lbl) lbl.textContent = getTopicDisplayNameById(h2hCreateTopicId);
+    }
+
+    function openH2HLobbyModal() {
+      populateH2HTeamSelect();
+      setH2HLobbyError('');
+      const nameInp = document.getElementById('inp-h2h-name');
+      if (nameInp && !nameInp.value.trim()) {
+        const saved = window.__h2hBridge?.getSavedNickname?.() || '';
+        nameInp.value = saved || 'Player';
+      }
+      const diffSel = document.getElementById('sel-h2h-diff');
+      if (diffSel && DIFFICULTIES[selectedDifficulty]) {
+        diffSel.value = selectedDifficulty;
+      }
+      if (!window.__h2hBridge?.getRoom?.()) {
+        h2hCreateTopicId = selectedTopicId || 'MIXED';
+      }
+      updateH2HTopicLabelUI();
+      renderH2HLobbyState(window.__h2hBridge?.getRoom?.() || null, window.__h2hBridge?.getRole?.() || null);
+      document.getElementById('overlay-h2h-lobby')?.classList.remove('hidden');
+    }
+
+    function closeH2HLobbyModal() {
+      document.getElementById('overlay-h2h-lobby')?.classList.add('hidden');
+    }
+
+    function renderH2HLobbyState(room, role) {
+      const setupView = document.getElementById('h2h-setup-view');
+      const roomView = document.getElementById('h2h-room-view');
+      if (!setupView || !roomView) return;
+
+      if (!room) {
+        setupView.classList.remove('hidden');
+        roomView.classList.add('hidden');
+        return;
+      }
+
+      setupView.classList.add('hidden');
+      roomView.classList.remove('hidden');
+
+      const codeEl = document.getElementById('h2h-room-code-display');
+      if (codeEl) codeEl.textContent = room.roomCode || '-----';
+      const rdEl = document.getElementById('h2h-room-round-badge');
+      if (rdEl) rdEl.textContent = `ROUND ${room.roundNumber || 1}`;
+      const rulesEl = document.getElementById('h2h-room-rules-summary');
+      if (rulesEl) {
+        rulesEl.textContent = `TOPIC: ${room.topicTitle || getTopicDisplayNameById(room.topicId)} • ${room.difficulty || 'PRO'} • ${room.pregameCount || 3} FAIR-START Qs`;
+      }
+
+      const hostTeam = getUserTeam(room.hostTeamId || 'BUF');
+      const hostCard = document.getElementById('h2h-host-card');
+      if (hostCard) {
+        hostCard.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-emerald-400 font-bold">PLAYER 1 (HOST) ${role === 'host' ? '• YOU' : ''}</span>
+            <span class="px-1.5 py-0.5 text-[9px] font-bold border border-white" style="background:${hostTeam.primary};color:#fff;">${escapeHtmlGame(hostTeam.id)}</span>
+          </div>
+          <div class="text-sm sm:text-base text-white font-bold truncate">${escapeHtmlGame(room.hostName || 'Player 1')}</div>
+          <div class="text-[10px] text-slate-300">${escapeHtmlGame(hostTeam.city)} ${escapeHtmlGame(hostTeam.name)}</div>
+          <div class="text-[10px] text-emerald-300 font-bold">✓ READY IN ROOM</div>
+        `;
+      }
+
+      const guestConnected = Boolean(room.guestClientId);
+      const guestTeam = guestConnected ? getUserTeam(room.guestTeamId || 'KC') : null;
+      const guestCard = document.getElementById('h2h-guest-card');
+      if (guestCard) {
+        if (guestConnected && guestTeam) {
+          guestCard.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] text-sky-300 font-bold">PLAYER 2 (GUEST) ${role === 'guest' ? '• YOU' : ''}</span>
+              <span class="px-1.5 py-0.5 text-[9px] font-bold border border-white" style="background:${guestTeam.primary};color:#fff;">${escapeHtmlGame(guestTeam.id)}</span>
+            </div>
+            <div class="text-sm sm:text-base text-white font-bold truncate">${escapeHtmlGame(room.guestName || 'Player 2')}</div>
+            <div class="text-[10px] text-slate-300">${escapeHtmlGame(guestTeam.city)} ${escapeHtmlGame(guestTeam.name)}</div>
+            <div class="text-[10px] text-emerald-300 font-bold">✓ CONNECTED!</div>
+          `;
+        } else {
+          guestCard.innerHTML = `
+            <div class="text-[10px] text-amber-300 font-bold">PLAYER 2 (GUEST)</div>
+            <div class="text-xs sm:text-sm text-slate-300 animate-pulse">WAITING FOR PLAYER 2...</div>
+            <div class="text-[10px] text-slate-400">Tell your opponent to click HEAD TO HEAD &rarr; enter code <span class="text-yellow-300 font-bold">${escapeHtmlGame(room.roomCode)}</span>.</div>
+          `;
+        }
+      }
+
+      const hostControls = document.getElementById('h2h-host-controls');
+      const startBtn = document.getElementById('btn-h2h-start-match');
+      const guestWaitMsg = document.getElementById('h2h-guest-waiting-msg');
+      const lobbyPregameSel = document.getElementById('sel-h2h-lobby-pregame');
+      if (lobbyPregameSel && room.pregameCount) {
+        lobbyPregameSel.value = String(room.pregameCount);
+      }
+
+      if (role === 'host') {
+        hostControls?.classList.remove('hidden');
+        startBtn?.classList.remove('hidden');
+        guestWaitMsg?.classList.add('hidden');
+        if (startBtn) {
+          startBtn.disabled = !guestConnected;
+          startBtn.textContent = guestConnected ? 'START HEAD-TO-HEAD' : 'WAITING FOR PLAYER 2...';
+        }
+      } else {
+        hostControls?.classList.add('hidden');
+        startBtn?.classList.add('hidden');
+        guestWaitMsg?.classList.remove('hidden');
+      }
+    }
+
+    function renderH2HSyncOverlayCards(room, role) {
+      const overlay = document.getElementById('overlay-h2h-sync');
+      if (!overlay || overlay.classList.contains('hidden') || !room) return;
+      const total = room.pregameCount || 3;
+      const hostCard = document.getElementById('h2h-sync-host-card');
+      const guestCard = document.getElementById('h2h-sync-guest-card');
+
+      if (hostCard) {
+        const hDone = Boolean(room.hostContinued);
+        hostCard.innerHTML = `
+          <div class="text-[10px] text-emerald-400 font-bold">${escapeHtmlGame(room.hostName || 'Player 1')} (${escapeHtmlGame(room.hostTeamId || 'BUF')}) ${role === 'host' ? '• YOU' : ''}</div>
+          <div class="text-xs font-bold ${hDone ? 'text-emerald-300' : 'text-amber-300'}">
+            ${hDone ? '✓ FINISHED & CLICKED CONTINUE!' : `ANSWERING Q${Math.min(total, (room.hostQProgress || 0) + 1)} / ${total}...`}
+          </div>
+          <div class="text-[10px] text-slate-300">✓ ${room.hostCorrect || 0} &bull; ✗ ${room.hostIncorrect || 0}</div>
+        `;
+      }
+      if (guestCard) {
+        const gDone = Boolean(room.guestContinued);
+        guestCard.innerHTML = `
+          <div class="text-[10px] text-sky-300 font-bold">${escapeHtmlGame(room.guestName || 'Player 2')} (${escapeHtmlGame(room.guestTeamId || 'KC')}) ${role === 'guest' ? '• YOU' : ''}</div>
+          <div class="text-xs font-bold ${gDone ? 'text-emerald-300' : 'text-amber-300'}">
+            ${gDone ? '✓ FINISHED & CLICKED CONTINUE!' : `ANSWERING Q${Math.min(total, (room.guestQProgress || 0) + 1)} / ${total}...`}
+          </div>
+          <div class="text-[10px] text-slate-300">✓ ${room.guestCorrect || 0} &bull; ✗ ${room.guestIncorrect || 0}</div>
+        `;
+      }
+
+      const footer = document.getElementById('h2h-sync-footer-note');
+      if (footer) {
+        if (room.hostContinued && room.guestContinued) {
+          footer.textContent = 'BOTH PLAYERS READY — LAUNCHING KICKOFF!';
+        } else {
+          footer.textContent = 'WAITING FOR OPPONENT TO FINISH QUESTIONS & CLICK CONTINUE...';
+        }
+      }
+    }
+
+    function updateH2HScoreboardStrip(roomOverride = null) {
+      const strip = document.getElementById('h2h-scoreboard-strip');
+      if (!strip) return;
+      if (!match || !match.isHeadToHead) {
+        strip.classList.add('hidden');
+        return;
+      }
+      strip.classList.remove('hidden');
+      const room = roomOverride || window.__h2hBridge?.getRoom?.();
+      const role = match.h2hRole;
+      const rev = match.stats?.review || { asked: 0, correct: 0 };
+      const myCorr = rev.correct || 0;
+      const myInc = Math.max(0, (rev.asked || 0) - myCorr);
+
+      document.getElementById('h2h-hud-code').textContent = match.h2hRoomCode || '-----';
+      document.getElementById('h2h-hud-round').textContent = `RD ${match.h2hRound || 1}`;
+      document.getElementById('h2h-hud-me').textContent =
+        `YOU (${match.userTeam.id}): ${match.userScore} PTS (✓${myCorr}/✗${myInc})`;
+
+      if (room && role) {
+        const oppIsGuest = role === 'host';
+        const oppName = oppIsGuest ? (room.guestName || 'OPPONENT') : (room.hostName || 'OPPONENT');
+        const oppTeam = oppIsGuest ? (room.guestTeamId || match.cpuTeam.id) : (room.hostTeamId || match.cpuTeam.id);
+        const oppScore = oppIsGuest ? (room.guestScore || 0) : (room.hostScore || 0);
+        const oppQ = oppIsGuest ? (room.guestQuarter || 1) : (room.hostQuarter || 1);
+        const oppCorr = oppIsGuest ? (room.guestCorrect || 0) : (room.hostCorrect || 0);
+        const oppInc = oppIsGuest ? (room.guestIncorrect || 0) : (room.hostIncorrect || 0);
+        const oppFin = oppIsGuest ? Boolean(room.guestFinished) : Boolean(room.hostFinished);
+        document.getElementById('h2h-hud-opp').textContent =
+          `${oppName} (${oppTeam}): ${oppScore} PTS (${oppFin ? 'FINAL' : `Q${oppQ}`} • ✓${oppCorr}/✗${oppInc})`;
+        document.getElementById('h2h-hud-status').textContent = oppFin ? 'OPPONENT FINISHED' : 'LIVE SYNC ON';
+      }
+    }
+
+    function renderH2HPostgamePanel(roomOverride = null) {
+      const panel = document.getElementById('h2h-postgame-panel');
+      const rematchBtn = document.getElementById('btn-postgame-rematch');
+      if (!panel || !match || !match.isHeadToHead) return;
+      const room = roomOverride || window.__h2hBridge?.getRoom?.();
+      const role = match.h2hRole;
+      if (!room || !role) return;
+
+      panel.classList.remove('hidden');
+      if (rematchBtn) {
+        rematchBtn.classList.remove('hidden');
+        rematchBtn.textContent = `REMATCH (ROUND ${(room.roundNumber || 1) + 1})`;
+      }
+
+      const oppIsGuest = role === 'host';
+      const oppName = oppIsGuest ? (room.guestName || 'OPPONENT') : (room.hostName || 'OPPONENT');
+      const oppTeam = oppIsGuest ? (room.guestTeamId || 'OPP') : (room.hostTeamId || 'OPP');
+      const oppScore = oppIsGuest ? (room.guestScore || 0) : (room.hostScore || 0);
+      const oppQ = oppIsGuest ? (room.guestQuarter || 1) : (room.hostQuarter || 1);
+      const oppCorr = oppIsGuest ? (room.guestCorrect || 0) : (room.hostCorrect || 0);
+      const oppInc = oppIsGuest ? (room.guestIncorrect || 0) : (room.hostIncorrect || 0);
+      const oppTot = oppCorr + oppInc;
+      const oppPct = oppTot > 0 ? Math.round((oppCorr / oppTot) * 100) : 0;
+      const oppFin = oppIsGuest ? Boolean(room.guestFinished) : Boolean(room.hostFinished);
+
+      const rev = match.stats?.review || { asked: 0, correct: 0 };
+      const myCorr = rev.correct || 0;
+      const myInc = Math.max(0, (rev.asked || 0) - myCorr);
+      const myPct = rev.asked > 0 ? Math.round((myCorr / rev.asked) * 100) : 0;
+
+      let bannerHtml = '';
+      if (!oppFin) {
+        bannerHtml = `<div class="text-sky-300 font-bold animate-pulse">OPPONENT STILL PLAYING (Q${oppQ}) — AUTO-UPDATING LIVE...</div>`;
+      } else if (match.userScore > oppScore) {
+        bannerHtml = `<div class="text-emerald-400 font-bold text-sm">HEAD-TO-HEAD VICTORY! (${match.userScore} - ${oppScore})</div>`;
+      } else if (match.userScore < oppScore) {
+        bannerHtml = `<div class="text-rose-400 font-bold text-sm">HEAD-TO-HEAD DEFEAT (${match.userScore} - ${oppScore})</div>`;
+      } else {
+        bannerHtml = `<div class="text-yellow-300 font-bold text-sm">HEAD-TO-HEAD TIE! (${match.userScore} - ${oppScore})</div>`;
+      }
+
+      panel.innerHTML = `
+        <div class="text-purple-300 font-bold">HEAD-TO-HEAD COMPARISON (ROOM ${escapeHtmlGame(room.roomCode)})</div>
+        ${bannerHtml}
+        <div class="flex items-center justify-between text-emerald-300">
+          <span>YOU (${escapeHtmlGame(match.userTeam.id)}): ${match.userScore} PTS</span>
+          <span>✓${myCorr} / ✗${myInc} (${myPct}%)</span>
+        </div>
+        <div class="flex items-center justify-between text-amber-300">
+          <span>${escapeHtmlGame(oppName)} (${escapeHtmlGame(oppTeam)}): ${oppScore} PTS ${oppFin ? '' : `(Q${oppQ})`}</span>
+          <span>✓${oppCorr} / ✗${oppInc} (${oppPct}%)</span>
+        </div>
+      `;
+    }
+
+    function runH2HPregameSequence(room, role, qIdx) {
+      if (!match || !match.isHeadToHead) return;
+      const total = room.pregameCount || 3;
+      const qIds = Array.isArray(room.questionIds) ? room.questionIds : [];
+      const targetId = qIds[qIdx];
+      let q = findReviewQuestionById(targetId);
+      if (!q) {
+        const prevTopic = selectedTopicId;
+        selectedTopicId = room.topicId || 'MIXED';
+        q = pickNextReviewQuestion();
+        selectedTopicId = prevTopic;
+      } else {
+        askedQuestionIds.add(q.id);
+      }
+
+      if (!q) {
+        match.phase = 'H2H_SYNC_PAUSE';
+        document.getElementById('overlay-h2h-sync')?.classList.remove('hidden');
+        renderH2HSyncOverlayCards(window.__h2hBridge?.getRoom?.() || room, role);
+        const rev = match.stats?.review || { asked: 0, correct: 0 };
+        window.__h2hBridge?.markPregameContinued?.(rev.correct || 0, Math.max(0, (rev.asked || 0) - (rev.correct || 0)));
+        return;
+      }
+
+      match.phase = 'QUESTION_PAUSE';
+      resetTouchControls();
+      ['overlay-playcall', 'overlay-def-playcall', 'overlay-presnap', 'overlay-def-presnap', 'overlay-kick', 'overlay-sim', 'mobile-controls', 'touch-joystick-zone', 'overlay-h2h-sync'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+
+      const switchTopicBtn = document.getElementById('btn-aq-switch-topic');
+      if (switchTopicBtn) switchTopicBtn.classList.add('hidden');
+
+      document.getElementById('aq-trigger-badge').textContent = `HEAD TO HEAD • Q${qIdx + 1} OF ${total}`;
+      document.getElementById('aq-topic-label').textContent = `TOPIC: ${q.topicTitle || getTopicDisplayNameById(room.topicId)}`;
+      document.getElementById('aq-subline').textContent = 'FAIR START: BOTH PLAYERS MUST ANSWER & CLICK CONTINUE BEFORE GAMEPLAY STARTS!';
+      document.getElementById('aq-feedback').classList.add('hidden');
+
+      activeQuestionState = {
+        triggerType: 'H2H_PREGAME',
+        h2hIndex: qIdx,
+        bonusDesc: qIdx + 1 >= total ? 'FAIR START OPENING YARDS BOOST (+5 YDS PER CORRECT)' : `NEXT QUESTION (${qIdx + 2} OF ${total})`,
+        question: q,
+        answered: false,
+        isCorrect: false,
+        onContinue: () => {
+          if (!match || !match.isHeadToHead) return;
+          const latestRoom = window.__h2hBridge?.getRoom?.() || room;
+          if (qIdx + 1 < total) {
+            runH2HPregameSequence(latestRoom, role, qIdx + 1);
+          } else {
+            match.phase = 'H2H_SYNC_PAUSE';
+            document.getElementById('overlay-h2h-sync')?.classList.remove('hidden');
+            renderH2HSyncOverlayCards(latestRoom, role);
+            const rev = match.stats?.review || { asked: 0, correct: 0 };
+            window.__h2hBridge?.markPregameContinued?.(rev.correct || 0, Math.max(0, (rev.asked || 0) - (rev.correct || 0)));
+          }
+        }
+      };
+
+      renderActiveQuestionChoices();
+      document.getElementById('overlay-algebra-question')?.classList.remove('hidden');
+    }
+
+    function launchHeadToHeadMatch(room, role) {
+      if (!room || !role) return;
+      const key = `${room.roomCode}:${room.roundNumber || 1}`;
+      if (h2hLaunchedMatchKey === key) return;
+      h2hLaunchedMatchKey = key;
+      h2hStartedGameplayKey = '';
+      if (h2hRematchPollTimer) {
+        clearInterval(h2hRematchPollTimer);
+        h2hRematchPollTimer = null;
+      }
+
+      closeH2HLobbyModal();
+      closeTopicPickerModal();
+
+      if (room.topicId) {
+        selectedTopicId = room.topicId;
+        updateTopicLabelsUI();
+      }
+      if (room.difficulty && DIFFICULTIES[room.difficulty]) {
+        selectedDifficulty = room.difficulty;
+      }
+
+      const myTeamId = role === 'host' ? (room.hostTeamId || 'BUF') : (room.guestTeamId || 'KC');
+      const oppTeamId = role === 'host' ? (room.guestTeamId || 'KC') : (room.hostTeamId || 'BUF');
+      const myName = role === 'host' ? (room.hostName || 'Player 1') : (room.guestName || 'Player 2');
+      const oppName = role === 'host' ? (room.guestName || 'Player 2') : (room.hostName || 'Player 1');
+
+      startMatch(myTeamId, oppTeamId, true, null, null, role === 'host', {
+        role,
+        roomCode: room.roomCode,
+        roundNumber: room.roundNumber || 1,
+        myName,
+        oppName,
+        pregameCount: room.pregameCount || 3
+      });
+
+      if (window.__algebraReviewBridge?.refreshTopics) {
+        void window.__algebraReviewBridge.refreshTopics().then(() => {
+          if (match && match.isHeadToHead && match.phase === 'H2H_SYNC_PAUSE') {
+            runH2HPregameSequence(room, role, 0);
+          }
+        });
+      } else {
+        runH2HPregameSequence(room, role, 0);
+      }
+    }
+
+    function handleHeadToHeadRoomUpdate(room, role) {
+      if (!document.getElementById('overlay-h2h-lobby')?.classList.contains('hidden')) {
+        renderH2HLobbyState(room, role);
+      }
+      if (!room || !role) return;
+
+      const key = `${room.roomCode}:${room.roundNumber || 1}`;
+
+      if (room.status === 'PREGAME' && h2hLaunchedMatchKey !== key) {
+        launchHeadToHeadMatch(room, role);
+        return;
+      }
+
+      if (room.status === 'PLAYING') {
+        if (h2hLaunchedMatchKey !== key) {
+          launchHeadToHeadMatch(room, role);
+        }
+        if (match && match.isHeadToHead && match.h2hRoomCode === room.roomCode &&
+            (room.hostContinued && room.guestContinued) &&
+            h2hStartedGameplayKey !== key &&
+            (!activeQuestionState || activeQuestionState.triggerType !== 'H2H_PREGAME')) {
+          h2hStartedGameplayKey = key;
+          document.getElementById('overlay-h2h-sync')?.classList.add('hidden');
+          const bonusYds = Math.min(15, (match.h2hPregameCorrect || 0) * 5);
+          match.los = 35 + bonusYds;
+          match.firstDownLine = match.los + 10;
+          match.stamina = 100;
+          sfx.playTouchdown();
+          updateGameHUD();
+          openPlaycallOverlay();
+          triggerBanner(
+            bonusYds > 0 ? `FAIR START! +${bonusYds} YD KICKOFF BOOST!` : 'FAIR START! PLAY BALL!',
+            1500
+          );
+        }
+      }
+
+      if (match && match.isHeadToHead && match.h2hRoomCode === room.roomCode) {
+        renderH2HSyncOverlayCards(room, role);
+        updateH2HScoreboardStrip(room);
+        if (match.phase === 'POSTGAME') {
+          renderH2HPostgamePanel(room);
+        }
+      }
+    }
+
+    // Wire Head-to-Head Lobby, Sync, & Rematch Events
+    document.getElementById('btn-head-to-head')?.addEventListener('click', () => {
+      sfx.playClick();
+      openH2HLobbyModal();
+    });
+    document.getElementById('btn-close-h2h-lobby')?.addEventListener('click', () => {
+      sfx.playClick();
+      closeH2HLobbyModal();
+    });
+    document.getElementById('btn-h2h-create-pick-topic')?.addEventListener('click', () => {
+      sfx.playClick();
+      h2hPickingForLobby = true;
+      openTopicPickerModal();
+    });
+    document.getElementById('btn-h2h-lobby-pick-topic')?.addEventListener('click', () => {
+      sfx.playClick();
+      h2hPickingForLobby = true;
+      openTopicPickerModal();
+    });
+    document.getElementById('sel-h2h-lobby-pregame')?.addEventListener('change', async (e) => {
+      const count = Number(e.target.value) || 3;
+      const room = window.__h2hBridge?.getRoom?.();
+      if (!room || window.__h2hBridge?.getRole?.() !== 'host') return;
+      const tId = room.topicId || 'MIXED';
+      const qIds = pickQuestionIdsForTopic(tId, count);
+      try {
+        await window.__h2hBridge?.updateLobbySettings?.({
+          topicId: tId,
+          topicTitle: room.topicTitle || getTopicDisplayNameById(tId),
+          difficulty: room.difficulty || 'PRO',
+          pregameCount: count,
+          questionIds: qIds
+        });
+      } catch (err) {
+        setH2HLobbyError(err?.message || 'Could not update room settings.');
+      }
+    });
+
+    document.getElementById('btn-h2h-create-room')?.addEventListener('click', async () => {
+      sfx.playClick();
+      setH2HLobbyError('');
+      const btn = document.getElementById('btn-h2h-create-room');
+      const name = document.getElementById('inp-h2h-name')?.value || 'Player 1';
+      const teamId = document.getElementById('sel-h2h-team')?.value || 'BUF';
+      const diff = document.getElementById('sel-h2h-diff')?.value || 'PRO';
+      const pregameCount = Number(document.getElementById('sel-h2h-pregame-count')?.value) || 3;
+      const topicId = h2hCreateTopicId || 'MIXED';
+      const topicTitle = getTopicDisplayNameById(topicId);
+      const questionIds = pickQuestionIdsForTopic(topicId, pregameCount);
+
+      if (btn) { btn.disabled = true; btn.textContent = 'CREATING ROOM...'; }
+      try {
+        h2hLaunchedMatchKey = '';
+        h2hStartedGameplayKey = '';
+        await window.__h2hBridge?.createRoom?.({
+          name,
+          teamId,
+          topicId,
+          topicTitle,
+          difficulty: diff,
+          pregameCount,
+          questionIds
+        });
+      } catch (err) {
+        setH2HLobbyError(err?.message || 'Could not create room. Please try again.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'CREATE ROOM CODE'; }
+      }
+    });
+
+    document.getElementById('btn-h2h-join-room')?.addEventListener('click', async () => {
+      sfx.playClick();
+      setH2HLobbyError('');
+      const btn = document.getElementById('btn-h2h-join-room');
+      const name = document.getElementById('inp-h2h-name')?.value || 'Player 2';
+      const teamId = document.getElementById('sel-h2h-team')?.value || 'KC';
+      const roomCode = (document.getElementById('inp-h2h-room-code')?.value || '').trim().toUpperCase();
+
+      if (!roomCode) {
+        setH2HLobbyError('Enter the 5-character room code from Player 1.');
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'JOINING...'; }
+      try {
+        h2hLaunchedMatchKey = '';
+        h2hStartedGameplayKey = '';
+        await window.__h2hBridge?.joinRoom?.({ roomCode, name, teamId });
+      } catch (err) {
+        setH2HLobbyError(err?.message || 'Could not join room. Check the room code.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'JOIN WITH CODE'; }
+      }
+    });
+
+    document.getElementById('btn-h2h-copy-code')?.addEventListener('click', async () => {
+      sfx.playClick();
+      const code = document.getElementById('h2h-room-code-display')?.textContent || '';
+      if (!code || code === '-----') return;
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast(`COPIED ROOM CODE: ${code}`);
+      } catch {
+        showToast(`ROOM CODE: ${code}`);
+      }
+    });
+
+    document.getElementById('btn-h2h-leave-room')?.addEventListener('click', () => {
+      sfx.playClick();
+      setH2HLobbyError('');
+      window.__h2hBridge?.leaveRoom?.();
+    });
+
+    document.getElementById('btn-h2h-start-match')?.addEventListener('click', async () => {
+      sfx.playClick();
+      setH2HLobbyError('');
+      const room = window.__h2hBridge?.getRoom?.();
+      if (!room) return;
+      const btn = document.getElementById('btn-h2h-start-match');
+      if (btn) { btn.disabled = true; btn.textContent = 'STARTING...'; }
+      try {
+        const pregameCount = room.pregameCount || 3;
+        const topicId = room.topicId || 'MIXED';
+        const questionIds = Array.isArray(room.questionIds) && room.questionIds.length
+          ? room.questionIds
+          : pickQuestionIdsForTopic(topicId, pregameCount);
+        await window.__h2hBridge?.startMatch?.({
+          topicId,
+          topicTitle: room.topicTitle || getTopicDisplayNameById(topicId),
+          difficulty: room.difficulty || 'PRO',
+          pregameCount,
+          questionIds
+        });
+      } catch (err) {
+        setH2HLobbyError(err?.message || 'Unable to start Head-to-Head match.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btn-h2h-sync-quit')?.addEventListener('click', handleQuitGame);
+
+    document.getElementById('btn-postgame-rematch')?.addEventListener('click', async () => {
+      sfx.playClick();
+      const room = window.__h2hBridge?.getRoom?.();
+      const role = window.__h2hBridge?.getRole?.();
+      if (!room || !role) return;
+      const btn = document.getElementById('btn-postgame-rematch');
+      const nextRound = (room.roundNumber || 1) + 1;
+      const rematchCode = window.__h2hBridge?.getRematchRoomCode?.(room.roomCode, nextRound);
+      if (!rematchCode) return;
+
+      if (role === 'host') {
+        if (btn) { btn.disabled = true; btn.textContent = 'CREATING REMATCH...'; }
+        try {
+          const qIds = pickQuestionIdsForTopic(room.topicId || 'MIXED', room.pregameCount || 3);
+          cleanupH2HMatchUi();
+          match = null;
+          h2hLaunchedMatchKey = '';
+          h2hStartedGameplayKey = '';
+          await window.__h2hBridge?.createRoom?.({
+            name: room.hostName || 'Player 1',
+            teamId: room.hostTeamId || 'BUF',
+            topicId: room.topicId || 'MIXED',
+            topicTitle: room.topicTitle || 'MIXED REVIEW',
+            difficulty: room.difficulty || 'PRO',
+            pregameCount: room.pregameCount || 3,
+            questionIds: qIds,
+            forcedRoomCode: rematchCode,
+            roundNumber: nextRound
+          });
+          openH2HLobbyModal();
+          switchScreen('screen-title');
+        } catch (err) {
+          showToast(err?.message || 'Rematch error — try creating a new room');
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      } else {
+        const tryJoinRematch = async () => {
+          const exists = await window.__h2hBridge?.checkRoomExists?.(rematchCode);
+          if (!exists) return false;
+          if (h2hRematchPollTimer) {
+            clearInterval(h2hRematchPollTimer);
+            h2hRematchPollTimer = null;
+          }
+          cleanupH2HMatchUi();
+          match = null;
+          h2hLaunchedMatchKey = '';
+          h2hStartedGameplayKey = '';
+          await window.__h2hBridge?.joinRoom?.({
+            roomCode: rematchCode,
+            name: room.guestName || 'Player 2',
+            teamId: room.guestTeamId || 'KC'
+          });
+          openH2HLobbyModal();
+          switchScreen('screen-title');
+          return true;
+        };
+
+        try {
+          const joined = await tryJoinRematch();
+          if (!joined) {
+            if (btn) btn.textContent = 'WAITING FOR HOST REMATCH...';
+            showToast('WAITING FOR HOST TO CLICK REMATCH...');
+            if (h2hRematchPollTimer) clearInterval(h2hRematchPollTimer);
+            h2hRematchPollTimer = setInterval(() => {
+              void tryJoinRematch().catch(() => {});
+            }, 1500);
+          }
+        } catch (err) {
+          showToast(err?.message || 'Could not join rematch');
+        }
+      }
+    });
+
+    // Sync H2H room topic when user picks a topic from the Topic Picker inside H2H Lobby
+    const origSetSelectedTopicId = setSelectedTopicId;
+    setSelectedTopicId = function(topicId) {
+      if (h2hPickingForLobby) {
+        h2hPickingForLobby = false;
+        h2hCreateTopicId = topicId || 'MIXED';
+        updateH2HTopicLabelUI();
+        const room = window.__h2hBridge?.getRoom?.();
+        if (room && window.__h2hBridge?.getRole?.() === 'host' && room.status === 'WAITING') {
+          const qIds = pickQuestionIdsForTopic(h2hCreateTopicId, room.pregameCount || 3);
+          void window.__h2hBridge?.updateLobbySettings?.({
+            topicId: h2hCreateTopicId,
+            topicTitle: getTopicDisplayNameById(h2hCreateTopicId),
+            difficulty: room.difficulty || 'PRO',
+            pregameCount: room.pregameCount || 3,
+            questionIds: qIds
+          });
+        }
+        return;
+      }
+      origSetSelectedTopicId(topicId);
+    };
+
     // Initial Title Screen Setup
     window.addEventListener('load', () => {
       resizeCanvas();
@@ -10487,6 +11502,11 @@ function ensureCareerSeasonIntegrity() {
         window.__algebraReviewBridge.subscribe(() => {
           updateTopicLabelsUI();
           updateLifetimeStatsUI();
+        });
+      }
+      if (window.__h2hBridge && typeof window.__h2hBridge.subscribe === 'function') {
+        window.__h2hBridge.subscribe((room, role) => {
+          handleHeadToHeadRoomUpdate(room, role);
         });
       }
       requestAnimationFrame(gameLoop);
