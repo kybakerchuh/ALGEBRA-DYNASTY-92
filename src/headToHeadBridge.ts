@@ -13,6 +13,59 @@ import { db, handleFirestoreError, OperationType } from './firebaseSaveBridge';
 export type H2HDifficulty = 'ROOKIE' | 'PRO' | 'ALL_PRO' | 'ALL_MADDEN';
 export type H2HStatus = 'WAITING' | 'PREGAME' | 'PLAYING' | 'FINISHED';
 export type H2HRole = 'host' | 'guest';
+export type H2HLiveChannelName = 'offense' | 'defense';
+
+export interface H2HLiveBall {
+  active: boolean;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  elapsed: number;
+  duration: number;
+  arcHeight: number;
+}
+
+export interface H2HLivePlayerPos {
+  id: string;
+  x: number;
+  y: number;
+  b: number;
+}
+
+export interface H2HLiveState {
+  channel: H2HLiveChannelName;
+  senderClientId: string;
+  seq: number;
+  playSeq: number;
+  eventSeq: number;
+  eventKind: string;
+  possessionRole: H2HRole;
+  phase: string;
+  offPlayId: string;
+  defConceptKey: string;
+  defFormationId: string;
+  ready: boolean;
+  driveDir: -1 | 1;
+  los: number;
+  firstDownLine: number;
+  down: number;
+  quarter: number;
+  clock: number;
+  hostScore: number;
+  guestScore: number;
+  carrierId: string;
+  selectedDefId: string;
+  defX: number;
+  defY: number;
+  defDive: boolean;
+  ball: H2HLiveBall;
+  players: H2HLivePlayerPos[];
+  banner: string;
+  updatedAt?: unknown;
+}
 
 export interface HeadToHeadRoom {
   roomCode: string;
@@ -69,6 +122,24 @@ function getOrCreateSessionClientId(): string {
 }
 
 const myClientId = getOrCreateSessionClientId();
+
+function clampNum(v: unknown, min: number, max: number): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return min;
+  const clamped = Math.max(min, Math.min(max, n));
+  return Math.round(clamped * 100) / 100;
+}
+
+function clampInt(v: unknown, min: number, max: number): number {
+  const n = Math.trunc(Number(v));
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+function sanitizeStr(v: unknown, maxLen: number, fallback = ''): string {
+  const s = String(v ?? fallback).replace(/[\r\n\t]/g, ' ').slice(0, maxLen);
+  return s.length > 0 ? s : fallback;
+}
 
 function sanitizeRoomCode(raw: string): string {
   return String(raw || '')
@@ -131,7 +202,14 @@ export function getRematchRoomCode(currentCode: string, nextRound: number): stri
 let activeRoom: HeadToHeadRoom | null = null;
 let activeRole: H2HRole | null = null;
 let activeUnsub: Unsubscribe | null = null;
+let liveOffenseUnsub: Unsubscribe | null = null;
+let liveDefenseUnsub: Unsubscribe | null = null;
+let liveOffenseState: H2HLiveState | null = null;
+let liveDefenseState: H2HLiveState | null = null;
+let liveSeq = 0;
+
 const roomListeners = new Set<(room: HeadToHeadRoom | null, role: H2HRole | null) => void>();
+const liveListeners = new Set<(channel: H2HLiveChannelName, state: H2HLiveState) => void>();
 
 function notifyRoomListeners() {
   roomListeners.forEach((cb) => {
@@ -143,11 +221,62 @@ function notifyRoomListeners() {
   });
 }
 
+function notifyLiveListeners(channel: H2HLiveChannelName, state: H2HLiveState) {
+  liveListeners.forEach((cb) => {
+    try {
+      cb(channel, state);
+    } catch {
+      // Ignore listener errors
+    }
+  });
+}
+
+function attachLiveChannelListener(roomCode: string, channel: H2HLiveChannelName): Unsubscribe {
+  const path = `headToHeadRooms/${roomCode}/live/${channel}`;
+  const liveRef = doc(db, 'headToHeadRooms', roomCode, 'live', channel);
+  return onSnapshot(
+    liveRef,
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as H2HLiveState;
+      if (!data || data.senderClientId === myClientId) return;
+      if (channel === 'offense') {
+        liveOffenseState = data;
+      } else {
+        liveDefenseState = data;
+      }
+      notifyLiveListeners(channel, data);
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.GET, path);
+      } catch (logged) {
+        console.warn(`Head-to-Head live(${channel}) listener error:`, logged);
+      }
+    }
+  );
+}
+
+function detachLiveListeners() {
+  if (liveOffenseUnsub) {
+    liveOffenseUnsub();
+    liveOffenseUnsub = null;
+  }
+  if (liveDefenseUnsub) {
+    liveDefenseUnsub();
+    liveDefenseUnsub = null;
+  }
+  liveOffenseState = null;
+  liveDefenseState = null;
+  liveSeq = 0;
+}
+
 function attachRoomListener(roomCode: string, role: H2HRole) {
   if (activeUnsub) {
     activeUnsub();
     activeUnsub = null;
   }
+  detachLiveListeners();
   activeRole = role;
   const path = `headToHeadRooms/${roomCode}`;
   const roomRef = doc(db, 'headToHeadRooms', roomCode);
@@ -169,6 +298,8 @@ function attachRoomListener(roomCode: string, role: H2HRole) {
       }
     }
   );
+  liveOffenseUnsub = attachLiveChannelListener(roomCode, 'offense');
+  liveDefenseUnsub = attachLiveChannelListener(roomCode, 'defense');
 }
 
 export function leaveRoom(): void {
@@ -176,6 +307,7 @@ export function leaveRoom(): void {
     activeUnsub();
     activeUnsub = null;
   }
+  detachLiveListeners();
   activeRoom = null;
   activeRole = null;
   notifyRoomListeners();
@@ -461,7 +593,6 @@ export async function reportPregameProgress(
   if (!activeRoom || !activeRole) return;
   if (activeRoom.status === 'FINISHED') return;
   const roomCode = activeRoom.roomCode;
-  const path = `headToHeadRooms/${roomCode}`;
   const roomRef = doc(db, 'headToHeadRooms', roomCode);
 
   const safeProg = Math.max(0, Math.min(5, Math.trunc(qProgress)));
@@ -541,7 +672,6 @@ export async function syncGameplayState(params: {
   if (!activeRoom || !activeRole) return;
   if (activeRoom.status === 'FINISHED') return;
   const roomCode = activeRoom.roomCode;
-  const path = `headToHeadRooms/${roomCode}`;
   const roomRef = doc(db, 'headToHeadRooms', roomCode);
 
   const safeScore = Math.max(0, Math.min(300, Math.trunc(params.score)));
@@ -599,6 +729,90 @@ export async function syncGameplayState(params: {
   }
 }
 
+export async function publishLiveChannel(
+  channel: H2HLiveChannelName,
+  partial: Partial<H2HLiveState>
+): Promise<void> {
+  if (!activeRoom || !activeRole) return;
+  if (activeRoom.status !== 'PREGAME' && activeRoom.status !== 'PLAYING') return;
+  const roomCode = activeRoom.roomCode;
+  const liveRef = doc(db, 'headToHeadRooms', roomCode, 'live', channel);
+  liveSeq = Math.min(9999999, liveSeq + 1);
+
+  const rawBall = partial.ball as Partial<H2HLiveBall> | undefined;
+  const safeBall: H2HLiveBall = rawBall && rawBall.active
+    ? {
+        active: true,
+        startX: clampNum(rawBall.startX, 0, 120),
+        startY: clampNum(rawBall.startY, 0, 60),
+        x: clampNum(rawBall.x, 0, 120),
+        y: clampNum(rawBall.y, 0, 60),
+        targetX: clampNum(rawBall.targetX, 0, 120),
+        targetY: clampNum(rawBall.targetY, 0, 60),
+        elapsed: clampNum(rawBall.elapsed, 0, 10),
+        duration: clampNum(rawBall.duration, 0.05, 10),
+        arcHeight: clampNum(rawBall.arcHeight, 0, 20),
+      }
+    : {
+        active: false,
+        startX: 0,
+        startY: 0,
+        x: 0,
+        y: 0,
+        targetX: 0,
+        targetY: 0,
+        elapsed: 0,
+        duration: 0,
+        arcHeight: 0,
+      };
+
+  const rawPlayers = Array.isArray(partial.players) ? partial.players : [];
+  const safePlayers: H2HLivePlayerPos[] = rawPlayers.slice(0, 24).map((p) => ({
+    id: sanitizeStr(p?.id, 24, 'P'),
+    x: clampNum(p?.x, 0, 120),
+    y: clampNum(p?.y, 0, 60),
+    b: p?.b ? 1 : 0,
+  }));
+
+  const payload: H2HLiveState = {
+    channel,
+    senderClientId: myClientId,
+    seq: liveSeq,
+    playSeq: clampInt(partial.playSeq, 0, 999999),
+    eventSeq: clampInt(partial.eventSeq, 0, 999999),
+    eventKind: sanitizeStr(partial.eventKind, 32, ''),
+    possessionRole: partial.possessionRole === 'guest' ? 'guest' : 'host',
+    phase: sanitizeStr(partial.phase, 24, 'PLAYCALL'),
+    offPlayId: sanitizeStr(partial.offPlayId, 64, ''),
+    defConceptKey: sanitizeStr(partial.defConceptKey, 64, ''),
+    defFormationId: sanitizeStr(partial.defFormationId, 32, ''),
+    ready: Boolean(partial.ready),
+    driveDir: Number(partial.driveDir) === -1 ? -1 : 1,
+    los: clampNum(partial.los ?? 35, 0, 120),
+    firstDownLine: clampNum(partial.firstDownLine ?? 45, 0, 120),
+    down: clampInt(partial.down ?? 1, 1, 5),
+    quarter: clampInt(partial.quarter ?? 1, 1, 5),
+    clock: clampNum(partial.clock ?? 120, 0, 150),
+    hostScore: clampInt(partial.hostScore ?? 0, 0, 300),
+    guestScore: clampInt(partial.guestScore ?? 0, 0, 300),
+    carrierId: sanitizeStr(partial.carrierId, 24, ''),
+    selectedDefId: sanitizeStr(partial.selectedDefId, 24, ''),
+    defX: clampNum(partial.defX ?? 0, 0, 120),
+    defY: clampNum(partial.defY ?? 0, 0, 60),
+    defDive: Boolean(partial.defDive),
+    ball: safeBall,
+    players: safePlayers,
+    banner: sanitizeStr(partial.banner, 120, ''),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(liveRef, payload);
+  } catch (err) {
+    console.warn(`H2H live(${channel}) publish warning:`, err);
+  }
+}
+
 export function getSavedNickname(): string {
   try {
     return window.localStorage.getItem(NICKNAME_KEY) || '';
@@ -615,6 +829,7 @@ declare global {
       getRoom: () => HeadToHeadRoom | null;
       getRole: () => H2HRole | null;
       getRematchRoomCode: (currentCode: string, nextRound: number) => string;
+      getLiveChannel: (channel: H2HLiveChannelName) => H2HLiveState | null;
       createRoom: typeof createRoom;
       joinRoom: typeof joinRoom;
       checkRoomExists: typeof checkRoomExists;
@@ -625,7 +840,9 @@ declare global {
       reportPregameProgress: typeof reportPregameProgress;
       markPregameContinued: typeof markPregameContinued;
       syncGameplayState: typeof syncGameplayState;
+      publishLiveChannel: typeof publishLiveChannel;
       subscribe: (cb: (room: HeadToHeadRoom | null, role: H2HRole | null) => void) => () => void;
+      subscribeLive: (cb: (channel: H2HLiveChannelName, state: H2HLiveState) => void) => () => void;
     };
   }
 }
@@ -636,6 +853,7 @@ window.__h2hBridge = {
   getRoom: () => activeRoom,
   getRole: () => activeRole,
   getRematchRoomCode,
+  getLiveChannel: (channel) => (channel === 'offense' ? liveOffenseState : liveDefenseState),
   createRoom,
   joinRoom,
   checkRoomExists,
@@ -646,8 +864,13 @@ window.__h2hBridge = {
   reportPregameProgress,
   markPregameContinued,
   syncGameplayState,
+  publishLiveChannel,
   subscribe: (cb) => {
     roomListeners.add(cb);
     return () => roomListeners.delete(cb);
+  },
+  subscribeLive: (cb) => {
+    liveListeners.add(cb);
+    return () => liveListeners.delete(cb);
   },
 };

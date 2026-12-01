@@ -408,6 +408,88 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "HeadToHeadLiveChannel": {
+      "title": "HeadToHeadLiveChannel",
+      "description": "Real-time shared-field synchronization channel ('offense' or 'defense') beneath an active Head-to-Head room.",
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "enum": ["offense", "defense"],
+          "maxLength": 16
+        },
+        "senderClientId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seq": { "type": "integer" },
+        "playSeq": { "type": "integer" },
+        "eventSeq": { "type": "integer" },
+        "eventKind": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "possessionRole": { "type": "string", "enum": ["host", "guest"], "maxLength": 8 },
+        "phase": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "offPlayId": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "defConceptKey": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "defFormationId": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "ready": { "type": "boolean" },
+        "driveDir": { "type": "integer" },
+        "los": { "type": "number" },
+        "firstDownLine": { "type": "number" },
+        "down": { "type": "integer" },
+        "quarter": { "type": "integer" },
+        "clock": { "type": "number" },
+        "hostScore": { "type": "integer" },
+        "guestScore": { "type": "integer" },
+        "carrierId": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "selectedDefId": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "defX": { "type": "number" },
+        "defY": { "type": "number" },
+        "defDive": { "type": "boolean" },
+        "ball": {
+          "type": "object",
+          "description": "Airborne ball trajectory map."
+        },
+        "players": {
+          "type": "array",
+          "description": "Bounded list (0-24) of compact player position maps { id, x, y, b }."
+        },
+        "banner": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "channel",
+        "senderClientId",
+        "seq",
+        "playSeq",
+        "eventSeq",
+        "eventKind",
+        "possessionRole",
+        "phase",
+        "offPlayId",
+        "defConceptKey",
+        "defFormationId",
+        "ready",
+        "driveDir",
+        "los",
+        "firstDownLine",
+        "down",
+        "quarter",
+        "clock",
+        "hostScore",
+        "guestScore",
+        "carrierId",
+        "selectedDefId",
+        "defX",
+        "defY",
+        "defDive",
+        "ball",
+        "players",
+        "banner",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -440,6 +522,12 @@
         "$ref": "#/entities/HeadToHeadRoom"
       },
       "description": "Room-code-gated 2-player Head-to-Head match rooms with zero PII and strict fair-start synchronization."
+    },
+    "/headToHeadRooms/{roomCode}/live/{channel}": {
+      "schema": {
+        "$ref": "#/entities/HeadToHeadLiveChannel"
+      },
+      "description": "Real-time shared-field Offense/Defense sync channels gated by parent room participant membership."
     }
   }
 }

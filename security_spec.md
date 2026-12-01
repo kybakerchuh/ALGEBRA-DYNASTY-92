@@ -11,6 +11,7 @@
 6. **Student Topic Read Isolation**: Students may only `get` or `list` `/reviewTopics` where `resource.data.isPublished == true` (enforced directly in the rule on `list`, with zero `get()`/`exists()` calls in `allow list`). Unpublished draft topics remain private to the teacher owner.
 7. **Bounded Native Payloads**: `ReviewTopic.standards` is capped at `1..25` strings (`>= 1` char, `<= 120` chars) and `ReviewTopic.questions` is capped at `1..50` structured maps. `careerData` MUST be a native Firestore `map`.
 8. **Temporal Integrity**: `createdAt == request.time` on `create`; `updatedAt == request.time` on both `create` and `update`; `createdAt` is immutable on `update`.
+9. **Head-to-Head Live Subcollection Gate**: `/headToHeadRooms/{roomCode}/live/{channel}` ONLY permits `'offense'` or `'defense'` documents, validates parent room existence and active state (`status in ['PREGAME', 'PLAYING']`), and enforces `senderClientId` matches the parent room's `hostClientId` or `guestClientId`.
 
 ---
 
@@ -29,4 +30,4 @@
 11. **PII Scraping / Draft Scraping via List Query**: Non-teacher queries `list` on `/users` or queries `list` on `/reviewTopics` without `where('isPublished', '==', true)` to read unpublished drafts.
 12. **Unauthorized Student Topic Write / Admin Escalation**: Student or non-teacher user attempts to create/modify `/reviewTopics/{topicId}` or write to `/admins/{uid}`.
 13. **Head-to-Head Room Enumeration / Terminal Mutation**: Anyone attempts to `list` `/headToHeadRooms`, inject PII/shadow fields into a room, forge `roomCode`/`hostClientId`, or mutate a room after `status == 'FINISHED'`.
-
+14. **Unauthorized / Orphaned Head-to-Head Live Channel Write**: Attacker writes to `/headToHeadRooms/{roomCode}/live/offense` with a non-participant `senderClientId` or while the parent room does not exist or is `'FINISHED'`.

@@ -43,6 +43,10 @@ service cloud.firestore {
       return code is string && code.size() >= 5 && code.size() <= 8 && code.matches('^[A-Z0-9]+$');
     }
 
+    function isValidLiveChannelName(channel) {
+      return channel is string && channel in ['offense', 'defense'];
+    }
+
     function isOwner(userId) {
       return isVerifiedUser() && request.auth.uid == userId;
     }
@@ -57,6 +61,18 @@ service cloud.firestore {
     function parentUserMatches(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
         && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function parentH2HParticipantActive(roomCode, clientId) {
+      return exists(/databases/$(database)/documents/headToHeadRooms/$(roomCode))
+        && get(/databases/$(database)/documents/headToHeadRooms/$(roomCode)).data.status in ['PREGAME', 'PLAYING']
+        && (
+          get(/databases/$(database)/documents/headToHeadRooms/$(roomCode)).data.hostClientId == clientId
+          || (
+            get(/databases/$(database)/documents/headToHeadRooms/$(roomCode)).data.guestClientId != ''
+            && get(/databases/$(database)/documents/headToHeadRooms/$(roomCode)).data.guestClientId == clientId
+          )
+        );
     }
 
     // =========================================================
@@ -385,6 +401,142 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidH2HLiveBall(b) {
+      return b is map
+        && b.keys().hasAll([
+          'active',
+          'startX',
+          'startY',
+          'x',
+          'y',
+          'targetX',
+          'targetY',
+          'elapsed',
+          'duration',
+          'arcHeight'
+        ])
+        && b.keys().hasOnly([
+          'active',
+          'startX',
+          'startY',
+          'x',
+          'y',
+          'targetX',
+          'targetY',
+          'elapsed',
+          'duration',
+          'arcHeight'
+        ])
+        && b.active is bool
+        && b.startX is number && b.startX >= 0 && b.startX <= 120
+        && b.startY is number && b.startY >= 0 && b.startY <= 60
+        && b.x is number && b.x >= 0 && b.x <= 120
+        && b.y is number && b.y >= 0 && b.y <= 60
+        && b.targetX is number && b.targetX >= 0 && b.targetX <= 120
+        && b.targetY is number && b.targetY >= 0 && b.targetY <= 60
+        && b.elapsed is number && b.elapsed >= 0 && b.elapsed <= 10
+        && b.duration is number && b.duration >= 0 && b.duration <= 10
+        && b.arcHeight is number && b.arcHeight >= 0 && b.arcHeight <= 20;
+    }
+
+    function isValidH2HLiveChannel(data, channel) {
+      return data.keys().hasAll([
+          'channel',
+          'senderClientId',
+          'seq',
+          'playSeq',
+          'eventSeq',
+          'eventKind',
+          'possessionRole',
+          'phase',
+          'offPlayId',
+          'defConceptKey',
+          'defFormationId',
+          'ready',
+          'driveDir',
+          'los',
+          'firstDownLine',
+          'down',
+          'quarter',
+          'clock',
+          'hostScore',
+          'guestScore',
+          'carrierId',
+          'selectedDefId',
+          'defX',
+          'defY',
+          'defDive',
+          'ball',
+          'players',
+          'banner',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'channel',
+          'senderClientId',
+          'seq',
+          'playSeq',
+          'eventSeq',
+          'eventKind',
+          'possessionRole',
+          'phase',
+          'offPlayId',
+          'defConceptKey',
+          'defFormationId',
+          'ready',
+          'driveDir',
+          'los',
+          'firstDownLine',
+          'down',
+          'quarter',
+          'clock',
+          'hostScore',
+          'guestScore',
+          'carrierId',
+          'selectedDefId',
+          'defX',
+          'defY',
+          'defDive',
+          'ball',
+          'players',
+          'banner',
+          'updatedAt'
+        ])
+        && isValidLiveChannelName(data.channel)
+        && data.channel == channel
+        && data.senderClientId is string
+        && data.senderClientId.size() >= 8
+        && data.senderClientId.size() <= 64
+        && data.senderClientId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.seq is int && data.seq >= 0 && data.seq <= 9999999
+        && data.playSeq is int && data.playSeq >= 0 && data.playSeq <= 999999
+        && data.eventSeq is int && data.eventSeq >= 0 && data.eventSeq <= 999999
+        && data.eventKind is string && data.eventKind.size() <= 32
+        && data.possessionRole is string && data.possessionRole.size() <= 8 && data.possessionRole in ['host', 'guest']
+        && data.phase is string && data.phase.size() >= 1 && data.phase.size() <= 24
+        && data.offPlayId is string && data.offPlayId.size() <= 64
+        && data.defConceptKey is string && data.defConceptKey.size() <= 64
+        && data.defFormationId is string && data.defFormationId.size() <= 32
+        && data.ready is bool
+        && data.driveDir is int && data.driveDir in [-1, 1]
+        && data.los is number && data.los >= 0 && data.los <= 120
+        && data.firstDownLine is number && data.firstDownLine >= 0 && data.firstDownLine <= 120
+        && data.down is int && data.down >= 1 && data.down <= 5
+        && data.quarter is int && data.quarter >= 1 && data.quarter <= 5
+        && data.clock is number && data.clock >= 0 && data.clock <= 150
+        && data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 300
+        && data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 300
+        && data.carrierId is string && data.carrierId.size() <= 24
+        && data.selectedDefId is string && data.selectedDefId.size() <= 24
+        && data.defX is number && data.defX >= 0 && data.defX <= 120
+        && data.defY is number && data.defY >= 0 && data.defY <= 60
+        && data.defDive is bool
+        && isValidH2HLiveBall(data.ball)
+        && data.players is list && data.players.size() <= 24 && (data.players.size() == 0 || data.players[0] is map)
+        && data.banner is string && data.banner.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================
     // COLLECTION MATCH BLOCKS
     // =========================================================
@@ -605,6 +757,19 @@ service cloud.firestore {
         );
 
       allow delete: if isValidRoomCode(roomCode) && isTeacherAdmin();
+
+      match /live/{channel} {
+        allow get: if isValidRoomCode(roomCode) && isValidLiveChannelName(channel);
+        allow list: if false;
+
+        allow create, update: if isValidRoomCode(roomCode)
+          && isValidLiveChannelName(channel)
+          && isValidH2HLiveChannel(incoming(), channel)
+          && incoming().updatedAt == request.time
+          && parentH2HParticipantActive(roomCode, incoming().senderClientId);
+
+        allow delete: if isValidRoomCode(roomCode) && isTeacherAdmin();
+      }
     }
   }
 }

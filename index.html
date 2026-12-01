@@ -6709,6 +6709,23 @@ function ensureCareerSeasonIntegrity() {
         h2hOppName: h2hConfig ? h2hConfig.oppName : 'OPPONENT',
         h2hPregameCount: h2hConfig ? h2hConfig.pregameCount : 0,
         h2hPregameCorrect: 0,
+        h2hPossessionRole: 'host',
+        h2hPlaySeq: 1,
+        h2hEventSeq: 0,
+        h2hLastOffSeqSeen: 0,
+        h2hLastOffEventSeen: 0,
+        h2hLastDefSeqSeen: 0,
+        h2hLastDefEventSeen: 0,
+        h2hOffReady: false,
+        h2hDefReady: false,
+        h2hRemoteOffPlayId: '',
+        h2hRemoteDefConceptKey: 'COVER_2',
+        h2hRemoteDefFormationId: '4-3',
+        h2hRemoteDefId: 'LB_1',
+        h2hRemoteDefX: null,
+        h2hRemoteDefY: null,
+        h2hRemoteDefDive: false,
+        h2hLastPubAt: 0,
         weekNum,
         poMeta,
         userIsHome,
@@ -6725,8 +6742,8 @@ function ensureCareerSeasonIntegrity() {
         cpuScore: 0,
         quarter: 1,
         clock: 120,
-        possession: 'USER',
-        driveDir: 1, // 1 = driving left-to-right toward x=110; -1 = driving right-to-left toward x=10
+        possession: h2hConfig && h2hConfig.role === 'guest' ? 'CPU' : 'USER',
+        driveDir: 1, // Host ALWAYS drives left-to-right (1); Guest ALWAYS drives right-to-left (-1)
         los: 35,
         firstDownLine: 45,
         down: 1,
@@ -6736,6 +6753,7 @@ function ensureCareerSeasonIntegrity() {
         currentPlay: null,
         selectedDefenderId: 'LB_1',
         defConceptKey: 'COVER_2',
+        defFormationId: '4-3',
         cpuPreSnapShell: 'COVER_2',
         playClock: 0,
         players: [],
@@ -7004,8 +7022,15 @@ function ensureCareerSeasonIntegrity() {
       match.ballCarrier = null;
       match.qbScrambleMode = false;
 
-      const shellKeys = Object.keys(DEFENSIVE_CONCEPTS);
-      match.cpuPreSnapShell = shellKeys[Math.floor(Math.random() * shellKeys.length)];
+      if (match.isHeadToHead) {
+        match.h2hPossessionRole = match.h2hRole;
+        match.h2hOffReady = false;
+        match.cpuPreSnapShell = match.h2hDefReady ? (match.h2hRemoteDefConceptKey || 'COVER_2') : 'COVER_2';
+        h2hSyncPublish('offense', 'OFF_PLAYCALL');
+      } else {
+        const shellKeys = Object.keys(DEFENSIVE_CONCEPTS);
+        match.cpuPreSnapShell = shellKeys[Math.floor(Math.random() * shellKeys.length)];
+      }
 
       ['overlay-def-playcall', 'overlay-presnap', 'overlay-def-presnap', 'overlay-kick', 'overlay-sim', 'mobile-controls', 'touch-joystick-zone'].forEach(id => {
         const el = document.getElementById(id);
@@ -7038,7 +7063,11 @@ function ensureCareerSeasonIntegrity() {
       const toGo = Math.max(1, Math.round((match.firstDownLine - match.los) * dir));
       const shellObj = DEFENSIVE_CONCEPTS[match.cpuPreSnapShell] || DEFENSIVE_CONCEPTS.COVER_2;
 
-      if (hintEl) hintEl.textContent = `DEF LOOK: ${shellObj.shell}`;
+      if (hintEl) {
+        hintEl.textContent = match.isHeadToHead
+          ? (match.h2hDefReady ? `DEF LOOK: ${shellObj.shell} (P2 READY)` : 'DEF: P2 PICKING PLAY...')
+          : `DEF LOOK: ${shellObj.shell}`;
+      }
       if (fourthActions) fourthActions.classList.toggle('hidden', match.down !== 4);
 
       if (offPlayStep === 'FORMATION') {
@@ -7113,6 +7142,14 @@ function ensureCareerSeasonIntegrity() {
       match.phase = 'DEF_PLAYCALL';
       match.ball = null;
       match.ballCarrier = null;
+
+      if (match.isHeadToHead) {
+        match.h2hDefReady = false;
+        h2hSyncPublish('defense', 'DEF_PLAYCALL');
+      }
+
+      const simBtn = document.getElementById('btn-sim-def-drive');
+      if (simBtn) simBtn.classList.toggle('hidden', Boolean(match.isHeadToHead));
 
       ['overlay-playcall', 'overlay-presnap', 'overlay-def-presnap', 'overlay-kick', 'overlay-sim', 'mobile-controls', 'touch-joystick-zone'].forEach(id => {
         const el = document.getElementById(id);
@@ -7348,26 +7385,38 @@ function ensureCareerSeasonIntegrity() {
       const bob = isMoving ? Math.abs(Math.cos(p._stridePhase)) * (r * 0.16) : 0;
       const isLineman = p.role === 'OL' || p.role === 'DL';
 
-      // 1. Controlled Player Gold Halo & Directional Chevron
+      // 1. Controlled Player Gold Halo & Directional Chevron (plus Purple P2 Halo in Head-to-Head)
       const isControlled = (match.possession === 'USER' && p === match.ballCarrier) ||
                            (match.possession === 'CPU' && p.id === match.selectedDefenderId);
-      if (isControlled) {
+      const isH2HOppControlled = Boolean(
+        match.isHeadToHead && (
+          (match.possession === 'USER' && p.id === (match.h2hRemoteDefId || 'LB_1')) ||
+          (match.possession === 'CPU' && ((match.ballCarrier && p.id === match.ballCarrier.id) || (!match.ballCarrier && p.id === 'QB')))
+        )
+      );
+      if (isControlled || isH2HOppControlled) {
+        const ringColor = isControlled ? '#facc15' : '#c084fc';
         ctx.save();
-        ctx.strokeStyle = '#facc15';
+        ctx.strokeStyle = ringColor;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.ellipse(px, py + r * 0.96, r + 4.5, (r + 4.5) * 0.48, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Floating yellow indicator arrow above controlled player's helmet
+        // Floating indicator arrow above player's helmet
         const arrowY = py - r * 1.75 - bob;
-        ctx.fillStyle = '#facc15';
+        ctx.fillStyle = ringColor;
         ctx.beginPath();
         ctx.moveTo(px, arrowY + 5);
         ctx.lineTo(px - 4.5, arrowY - 2);
         ctx.lineTo(px + 4.5, arrowY - 2);
         ctx.closePath();
         ctx.fill();
+        if (!isControlled && isH2HOppControlled) {
+          ctx.font = 'bold 8px "Comic Sans MS", "Comic Neue", cursive, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('P2', px, arrowY - 5);
+        }
         ctx.restore();
       }
 
@@ -7530,16 +7579,36 @@ function ensureCareerSeasonIntegrity() {
       match.currentPlay = play;
       match.phase = 'PRESNAP';
       match.ball = null;
-      setupPlayersForPlay(play, 'USER', match.cpuPreSnapShell || 'COVER_2');
+      const defConcept = match.isHeadToHead ? (match.h2hRemoteDefConceptKey || 'COVER_2') : (match.cpuPreSnapShell || 'COVER_2');
+      const defForm = match.isHeadToHead ? (match.h2hRemoteDefFormationId || '4-3') : '4-3';
+      setupPlayersForPlay(play, 'USER', defConcept, defForm);
+
+      if (match.isHeadToHead && match.h2hRemoteDefX !== null && match.h2hRemoteDefY !== null) {
+        const remDef = match.players.find(d => d.id === match.h2hRemoteDefId && d.side === 'DEF');
+        if (remDef) {
+          remDef.x = match.h2hRemoteDefX;
+          remDef.y = match.h2hRemoteDefY;
+        }
+      }
 
       document.getElementById('overlay-playcall').classList.add('hidden');
       document.getElementById('presnap-play-name').textContent = `${play.formation} • ${play.name}`;
       document.getElementById('overlay-presnap').classList.remove('hidden');
+
+      if (match.isHeadToHead) {
+        match.h2hOffReady = true;
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        h2hSyncPublish('offense', 'OFF_PRESNAP', { eventSeq: match.h2hEventSeq });
+      }
       updateMobileControls();
     }
 
     function hikeBall() {
       if (!match || match.phase !== 'PRESNAP') return;
+      if (match.isHeadToHead && !match.h2hDefReady) {
+        showToast('WAITING FOR OPPONENT TO PICK DEFENSE!');
+        return;
+      }
       sfx.playWhistle();
       document.getElementById('overlay-presnap').classList.add('hidden');
 
@@ -7571,6 +7640,10 @@ function ensureCareerSeasonIntegrity() {
         const qName = match.qb.name;
         if (!match.stats.players.pass[qName]) match.stats.players.pass[qName] = { comp: 0, att: 0, yds: 0, td: 0, int: 0 };
         match.stats.players.pass[qName].att += 1;
+      }
+      if (match.isHeadToHead) {
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        h2hSyncPublish('offense', 'SNAP', { eventSeq: match.h2hEventSeq });
       }
       updateMobileControls();
     }
@@ -7604,6 +7677,10 @@ function ensureCareerSeasonIntegrity() {
 
       sfx.playClick();
       triggerBanner('QB SCRAMBLE!', 1100);
+      if (match.isHeadToHead) {
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        h2hSyncPublish('offense', 'SCRAMBLE', { eventSeq: match.h2hEventSeq, banner: 'QB SCRAMBLE!' });
+      }
       updateMobileControls();
     }
 
@@ -7612,29 +7689,58 @@ function ensureCareerSeasonIntegrity() {
       match.defConceptKey = conceptKey;
       match.defFormationId = defFormationId;
       match.defPlayTitle = customTitle || (DEFENSIVE_CONCEPTS[conceptKey]?.name || conceptKey);
-      // CPU selects an offensive play based on down & distance
-      const cpuPlayPool = match.down >= 3 && (match.firstDownLine - match.los) >= 7
-        ? PLAYBOOK.filter(p => p.type === 'PASS')
-        : PLAYBOOK;
-      const cpuPlay = cpuPlayPool[Math.floor(Math.random() * cpuPlayPool.length)];
-      match.currentPlay = cpuPlay;
+      let refPlay = null;
+      if (match.isHeadToHead) {
+        refPlay = (match.h2hRemoteOffPlayId && PLAYBOOK.find(p => p.id === match.h2hRemoteOffPlayId)) || match.currentPlay || PLAYBOOK[0];
+      } else {
+        const cpuPlayPool = match.down >= 3 && (match.firstDownLine - match.los) >= 7
+          ? PLAYBOOK.filter(p => p.type === 'PASS')
+          : PLAYBOOK;
+        refPlay = cpuPlayPool[Math.floor(Math.random() * cpuPlayPool.length)];
+      }
+      match.currentPlay = refPlay;
       match.phase = 'DEF_PRESNAP';
       match.playClock = 0;
       match.ball = null;
 
-      setupPlayersForPlay(cpuPlay, 'CPU', conceptKey, defFormationId);
+      setupPlayersForPlay(refPlay, 'CPU', conceptKey, defFormationId);
+      if (match.isHeadToHead) {
+        const latestOff = window.__h2hBridge?.getLiveChannel?.('offense');
+        if (latestOff && latestOff.playSeq === match.h2hPlaySeq && Array.isArray(latestOff.players) && latestOff.players.length) {
+          latestOff.players.forEach(np => {
+            if (!np || !np.id) return;
+            const localP = match.players.find(lp => lp.id === np.id);
+            if (localP && localP.side === 'OFF') {
+              localP.x = np.x;
+              localP.y = np.y;
+              localP._netX = np.x;
+              localP._netY = np.y;
+            }
+          });
+        }
+      }
       // Default user control to middle linebacker
       match.selectedDefenderId = 'LB_1';
 
       document.getElementById('overlay-def-playcall').classList.add('hidden');
       const labelEl = document.getElementById('def-presnap-play-name');
-      if (labelEl) labelEl.textContent = `${match.defPlayTitle} • ALIGN & SNAP`;
+      if (labelEl) {
+        labelEl.textContent = match.isHeadToHead
+          ? `${match.defPlayTitle} • MOVE WITH WASD / [Q] SWITCH`
+          : `${match.defPlayTitle} • ALIGN & SNAP`;
+      }
       document.getElementById('overlay-def-presnap').classList.remove('hidden');
+      if (match.isHeadToHead) {
+        match.h2hDefReady = true;
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        h2hSyncPublish('defense', 'DEF_READY', { eventSeq: match.h2hEventSeq });
+      }
       updateMobileControls();
     }
 
     function snapCpuOffenseBall() {
       if (!match || match.phase !== 'DEF_PRESNAP') return;
+      if (match.isHeadToHead) return; // In Head-to-Head, Offense controls the snap!
       sfx.playWhistle();
       document.getElementById('overlay-def-presnap').classList.add('hidden');
       match.phase = 'DEF_LIVE';
@@ -7711,7 +7817,8 @@ function ensureCareerSeasonIntegrity() {
 
       const isUserLive = match.possession === 'USER' && (match.phase === 'PASS_DROPBACK' || match.phase === 'RUN_PLAY');
       const isDefLive = match.possession === 'CPU' && match.phase === 'DEF_LIVE';
-      const isLive = isUserLive || isDefLive;
+      const isH2HDefPresnapMove = Boolean(match.isHeadToHead && match.possession === 'CPU' && match.phase === 'DEF_PRESNAP');
+      const isLive = isUserLive || isDefLive || isH2HDefPresnapMove;
       const showTouchPad = shouldShowTouchJoystick();
 
       const isOffPresnap = match.possession === 'USER' && match.phase === 'PRESNAP';
@@ -7730,6 +7837,8 @@ function ensureCareerSeasonIntegrity() {
       if (hudDefSw) hudDefSw.classList.toggle('hidden', !isDefPresnap);
       if (hudDefAud) hudDefAud.classList.toggle('hidden', !isDefPresnap);
       if (hudDefHike) hudDefHike.classList.toggle('hidden', !isDefPresnap);
+
+      h2hUpdateReadyButtonsUI();
 
       if (!isLive) resetTouchControls();
 
@@ -7984,6 +8093,10 @@ function ensureCareerSeasonIntegrity() {
         duration: flightTime,
         arcHeight: Math.min(4.8, dist * 0.13)
       };
+      if (match.isHeadToHead) {
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        h2hSyncPublish('offense', 'THROW', { eventSeq: match.h2hEventSeq });
+      }
     }
 
     function throwToFieldPoint(fieldX, fieldY) {
@@ -8041,6 +8154,10 @@ function ensureCareerSeasonIntegrity() {
         duration: flightTime,
         arcHeight: Math.min(5.2, dist * 0.14)
       };
+      if (match.isHeadToHead) {
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        h2hSyncPublish('offense', 'THROW', { eventSeq: match.h2hEventSeq });
+      }
     }
 
     function predictReceiverFuturePos(rec, lookaheadSec) {
@@ -8136,12 +8253,18 @@ function ensureCareerSeasonIntegrity() {
           sfx.playTurnover();
           triggerBanner('EXTRA POINT MISSED!');
         }
+        if (match.isHeadToHead) {
+          h2hSyncPublish('offense', 'KICK_RESULT', { banner: made ? 'EXTRA POINT GOOD! +1' : 'EXTRA POINT MISSED!' });
+        }
         setTimeout(() => beginDefensiveSeries(), 1300);
       } else {
         if (made) {
           sfx.playTouchdown();
           addPoints('USER', 3);
           triggerBanner(`IT'S GOOD! ${k.dist} YD FG!`);
+          if (match.isHeadToHead) {
+            h2hSyncPublish('offense', 'KICK_RESULT', { banner: `FG GOOD! +3 (${k.dist} YDS)` });
+          }
           setTimeout(() => {
             triggerAlgebraQuestion(
               'SCORING_DRIVE',
@@ -8164,12 +8287,15 @@ function ensureCareerSeasonIntegrity() {
           match.los = Math.max(15, Math.min(105, kickSpot));
           match.firstDownLine = Math.max(10, Math.min(110, match.los + match.driveDir * 10));
           match.down = 1;
+          if (match.isHeadToHead) {
+            h2hSyncPublish('offense', 'KICK_RESULT', { banner: 'FIELD GOAL NO GOOD!' });
+          }
           setTimeout(() => {
             triggerAlgebraQuestion(
               'TURNOVER',
               'TURNOVER ON MISSED FG!',
               'STOP THEIR MOMENTUM! PIN THE CPU DEEP!',
-              'CPU PUSHED BACK 10 YARDS',
+              'OPPONENT PUSHED BACK 10 YARDS',
               (ok) => {
                 if (ok) {
                   const d = match.driveDir;
@@ -8196,14 +8322,18 @@ function ensureCareerSeasonIntegrity() {
         match.stats.cpu.q[qIdx] += pts;
       }
       updateGameHUD();
-      if (match.isHeadToHead && side === 'USER') {
-        syncH2HStateNow(false);
+      if (match.isHeadToHead) {
+        if (side === 'USER') syncH2HStateNow(false);
         updateH2HScoreboardStrip();
       }
     }
 
     function beginDefensiveSeries(keepSpot = false) {
       if (!match) return;
+      if (match.isHeadToHead) {
+        h2hHandOffPossession(keepSpot);
+        return;
+      }
       const launchDef = () => {
         if (!match) return;
         if (!keepSpot) {
@@ -8281,6 +8411,7 @@ function ensureCareerSeasonIntegrity() {
     function checkQuarterEnd(resumeFn) {
       if (!match) return false;
       if (match.phase === 'POSTGAME' || activeQuestionState) return true;
+      if (match.isHeadToHead && match.possession !== 'USER') return false;
       if (match.clock > 0) return false;
 
       if (match.quarter < 4) {
@@ -8295,6 +8426,10 @@ function ensureCareerSeasonIntegrity() {
           }
           if (endedQ === 2) {
             match.phase = 'HALFTIME';
+            if (match.isHeadToHead) {
+              match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+              h2hSyncPublish('offense', 'HALFTIME', { eventSeq: match.h2hEventSeq, banner: 'HALFTIME!' });
+            }
             document.getElementById('sim-title').textContent = 'HALFTIME REPORT';
             document.getElementById('sim-log').innerHTML = `
               <p class="text-yellow-300">${match.userTeam.id} ${match.userScore} — ${match.cpuScore} ${match.cpuTeam.id}</p>
@@ -8305,6 +8440,10 @@ function ensureCareerSeasonIntegrity() {
           }
           triggerBanner(`END OF Q${endedQ}`);
           return false;
+        }
+
+        if (match.isHeadToHead) {
+          h2hSyncPublish('offense', 'QUARTER_WAIT', { banner: `END OF Q${endedQ} — BONUS QUESTION!` });
         }
 
         if (endedQ === 2) {
@@ -8326,12 +8465,14 @@ function ensureCareerSeasonIntegrity() {
               if (match.isHeadToHead) {
                 syncH2HStateNow(false);
                 updateH2HScoreboardStrip();
+                match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+                h2hSyncPublish('offense', 'HALFTIME', { eventSeq: match.h2hEventSeq, banner: 'HALFTIME!' });
               }
               match.phase = 'HALFTIME';
               document.getElementById('sim-title').textContent = 'HALFTIME REPORT';
               document.getElementById('sim-log').innerHTML = `
                 <p class="text-yellow-300">${match.userTeam.id} ${match.userScore} — ${match.cpuScore} ${match.cpuTeam.id}</p>
-                <p class="text-emerald-400">${ok ? 'HALFTIME BONUS: START 2ND HALF AT YOUR 35!' : '2ND HALF KICKOFF COMING UP!'}</p>
+                <p class="text-emerald-400">${ok ? 'HALFTIME BONUS: START 2ND HALF WITH +10 YD BOOST!' : '2ND HALF KICKOFF COMING UP!'}</p>
               `;
               document.getElementById('overlay-sim').classList.remove('hidden');
             }
@@ -8363,6 +8504,7 @@ function ensureCareerSeasonIntegrity() {
             }
             triggerBanner(`START OF Q${match.quarter}`, 1000);
             if (typeof resumeFn === 'function') resumeFn();
+            else if (match.isHeadToHead) h2hAdvanceSameOffensePlay();
             else openPlaycallOverlay();
           }
         );
@@ -8370,6 +8512,9 @@ function ensureCareerSeasonIntegrity() {
       }
 
       if (algebraReviewEnabled) {
+        if (match.isHeadToHead) {
+          h2hSyncPublish('offense', 'QUARTER_WAIT', { banner: 'FINAL BUZZER — CLUTCH Q4 QUESTION!' });
+        }
         triggerAlgebraQuestion(
           'QUARTER_END',
           'END OF Q4 — FINAL BUZZER!',
@@ -8381,12 +8526,20 @@ function ensureCareerSeasonIntegrity() {
               addPoints('USER', 3);
               if (!match.isQuickPlay && career) career.cc += 2;
             }
+            if (match.isHeadToHead) {
+              match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+              void h2hSyncPublish('offense', 'GAME_OVER', { eventSeq: match.h2hEventSeq, banner: 'FINAL!' });
+            }
             finishMatch();
           }
         );
         return true;
       }
 
+      if (match.isHeadToHead) {
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        void h2hSyncPublish('offense', 'GAME_OVER', { eventSeq: match.h2hEventSeq, banner: 'FINAL!' });
+      }
       finishMatch();
       return true;
     }
@@ -8522,6 +8675,10 @@ function ensureCareerSeasonIntegrity() {
             if (match.stats.players.rush[rName]) match.stats.players.rush[rName].td += 1;
           }
           triggerBanner('TOUCHDOWN!! +6');
+          if (match.isHeadToHead) {
+            match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+            h2hSyncPublish('offense', 'PLAY_OVER', { eventSeq: match.h2hEventSeq, banner: 'TOUCHDOWN!! +6' });
+          }
           setTimeout(() => {
             triggerAlgebraQuestion(
               'SCORING_DRIVE',
@@ -8573,7 +8730,7 @@ function ensureCareerSeasonIntegrity() {
           triggerBanner('SAFETY!! +2 PTS • YOUR BALL!');
         } else {
           sfx.playTurnover();
-          triggerBanner('SAFETY! CPU +2 PTS');
+          triggerBanner('SAFETY! OPPONENT +2 PTS');
         }
         const nextDir = -dir;
         const nextOwnEz = nextDir === 1 ? 10 : 110;
@@ -8581,6 +8738,10 @@ function ensureCareerSeasonIntegrity() {
         match.los = nextOwnEz + nextDir * 35;
         match.firstDownLine = match.los + nextDir * 10;
         match.down = 1;
+        if (match.isHeadToHead) {
+          match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+          h2hSyncPublish('offense', 'PLAY_OVER', { eventSeq: match.h2hEventSeq, banner: 'SAFETY! +2 PTS' });
+        }
         setTimeout(() => {
           triggerAlgebraQuestion(
             'SCORING_DRIVE',
@@ -8621,17 +8782,22 @@ function ensureCareerSeasonIntegrity() {
           } else {
             match.stats.user.fumbles += 1;
           }
-          triggerBanner(reason === 'INTERCEPTION' ? 'INTERCEPTED!' : 'FUMBLE LOST!');
+          const toBanner = reason === 'INTERCEPTION' ? 'INTERCEPTED!' : 'FUMBLE LOST!';
+          triggerBanner(toBanner);
           match.driveDir = nextDir;
           match.los = spot;
           match.firstDownLine = Math.max(10, Math.min(110, match.los + nextDir * 10));
           match.down = 1;
+          if (match.isHeadToHead) {
+            match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+            h2hSyncPublish('offense', 'PLAY_OVER', { eventSeq: match.h2hEventSeq, banner: toBanner });
+          }
           setTimeout(() => {
             triggerAlgebraQuestion(
               'TURNOVER',
               reason === 'INTERCEPTION' ? 'INTERCEPTION TURNOVER!' : 'FUMBLE LOST TURNOVER!',
-              'STIFFEN THE DEFENSE! PUSH THE CPU BACK!',
-              'CPU PUSHED BACK 10 YARDS',
+              'STIFFEN THE DEFENSE! PUSH THE OPPONENT BACK!',
+              'OPPONENT PUSHED BACK 10 YARDS',
               (ok) => {
                 if (ok) {
                   const d = match.driveDir;
@@ -8684,6 +8850,10 @@ function ensureCareerSeasonIntegrity() {
         match.down = 1;
         match.firstDownLine = Math.max(10, Math.min(110, match.los + dir * 10));
         triggerBanner('FIRST DOWN!', 1100);
+        if (match.isHeadToHead) {
+          match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+          h2hSyncPublish('offense', 'PLAY_OVER', { eventSeq: match.h2hEventSeq, banner: 'FIRST DOWN!' });
+        }
         setTimeout(() => {
           triggerAlgebraQuestion(
             'FIRST_DOWN',
@@ -8705,8 +8875,12 @@ function ensureCareerSeasonIntegrity() {
                 updateGameHUD();
               }
               const resume = () => {
-                if (offSide === 'USER') openPlaycallOverlay();
-                else openDefensivePlaycallOverlay();
+                if (offSide === 'USER') {
+                  if (match.isHeadToHead) h2hAdvanceSameOffensePlay();
+                  else openPlaycallOverlay();
+                } else {
+                  openDefensivePlaycallOverlay();
+                }
               };
               if (checkQuarterEnd(resume)) return;
               resume();
@@ -8716,10 +8890,11 @@ function ensureCareerSeasonIntegrity() {
         return;
       } else {
         match.down += 1;
-        if (reason === 'INCOMPLETE') triggerBanner('INCOMPLETE PASS', 950);
-        else if (reason === 'SACK') triggerBanner(`SACKED! (${gained} YDS)`, 1050);
-        else triggerBanner(`${gained >= 0 ? '+' : ''}${gained} YARDS`, 900);
       }
+
+      const playEndBanner = reason === 'INCOMPLETE'
+        ? 'INCOMPLETE PASS'
+        : (reason === 'SACK' ? `SACKED! (${gained} YDS)` : `${gained >= 0 ? '+' : ''}${gained} YARDS`);
 
       // Check Turnover on Downs — keep exact spot and flip driving direction!
       if (match.down > 4) {
@@ -8730,14 +8905,18 @@ function ensureCareerSeasonIntegrity() {
         match.los = Math.max(15, Math.min(105, match.los));
         match.firstDownLine = Math.max(10, Math.min(110, match.los + nextDir * 10));
         match.down = 1;
+        if (match.isHeadToHead) {
+          match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+          h2hSyncPublish('offense', 'PLAY_OVER', { eventSeq: match.h2hEventSeq, banner: 'TURNOVER ON DOWNS!' });
+        }
         setTimeout(() => {
           triggerAlgebraQuestion(
             'TURNOVER',
             offSide === 'USER' ? 'TURNOVER ON DOWNS!' : '4TH DOWN STOP!',
             offSide === 'USER'
-              ? 'PUSH THE CPU BACK 10 YARDS!'
+              ? 'PUSH THE OPPONENT BACK 10 YARDS!'
               : 'CLUTCH DEFENSIVE STOP! BOOST YOUR FIELD POSITION!',
-            offSide === 'USER' ? 'CPU PUSHED BACK 10 YARDS' : '+10 BONUS YARDS & FULL STAMINA',
+            offSide === 'USER' ? 'OPPONENT PUSHED BACK 10 YARDS' : '+10 BONUS YARDS & FULL STAMINA',
             (ok) => {
               if (ok) {
                 const d = match.driveDir;
@@ -8762,10 +8941,20 @@ function ensureCareerSeasonIntegrity() {
         return;
       }
 
+      triggerBanner(playEndBanner, 950);
+      if (match.isHeadToHead) {
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        h2hSyncPublish('offense', 'PLAY_OVER', { eventSeq: match.h2hEventSeq, banner: playEndBanner });
+      }
+
       setTimeout(() => {
         const resume = () => {
-          if (offSide === 'USER') openPlaycallOverlay();
-          else openDefensivePlaycallOverlay();
+          if (offSide === 'USER') {
+            if (match.isHeadToHead) h2hAdvanceSameOffensePlay();
+            else openPlaycallOverlay();
+          } else {
+            openDefensivePlaycallOverlay();
+          }
         };
         if (checkQuarterEnd(resume)) return;
         resume();
@@ -8862,13 +9051,29 @@ function ensureCareerSeasonIntegrity() {
         return;
       }
 
+      const isH2HDefPresnapMove = Boolean(match.isHeadToHead && match.possession === 'CPU' && match.phase === 'DEF_PRESNAP');
       const activePhases = ['PASS_DROPBACK', 'PASS_FLIGHT', 'RUN_PLAY', 'DEF_LIVE'];
-      if (!activePhases.includes(match.phase)) return;
+      if (!activePhases.includes(match.phase) && !isH2HDefPresnapMove) {
+        // Pre-snap on Offense in H2H: reflect remote Defense's pre-snap adjustment smoothly
+        if (match.isHeadToHead && match.possession === 'USER' && match.phase === 'PRESNAP' && match.h2hRemoteDefX !== null && match.h2hRemoteDefY !== null) {
+          const remDef = match.players.find(p => p.side === 'DEF' && p.id === match.h2hRemoteDefId);
+          if (remDef) {
+            const blend = Math.min(1, dt * 16);
+            remDef.x += (match.h2hRemoteDefX - remDef.x) * blend;
+            remDef.y += (match.h2hRemoteDefY - remDef.y) * blend;
+          }
+        }
+        return;
+      }
 
-      // Tick game clock
-      match.clock = Math.max(0, match.clock - dt * 1.45);
-      match.playClock += dt;
-      updateGameHUD();
+      // Tick game clock (in H2H, only the active Offense ticks the clock; Defense mirrors Offense)
+      if (!isH2HDefPresnapMove && !(match.isHeadToHead && match.possession !== 'USER')) {
+        match.clock = Math.max(0, match.clock - dt * 1.45);
+        match.playClock += dt;
+        updateGameHUD();
+      } else if (!isH2HDefPresnapMove) {
+        match.playClock += dt;
+      }
 
       const turboActive = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || keys['TURBO']);
       const staminaCostMult = Math.max(0.75, 1 - getCombinedFacilityBonuses().staminaReduction);
@@ -8888,6 +9093,7 @@ function ensureCareerSeasonIntegrity() {
       }
 
       // Move user-controlled player via WASD / Arrows or Virtual Thumbstick
+      let userMoved = false;
       if (userCtrl) {
         let vx = 0, vy = 0;
         if (keys['KeyW'] || keys['ArrowUp']) vy -= 1;
@@ -8901,6 +9107,7 @@ function ensureCareerSeasonIntegrity() {
         }
 
         if (vx !== 0 || vy !== 0) {
+          userMoved = true;
           const len = Math.hypot(vx, vy);
           if (len > 1) {
             vx /= len;
@@ -8916,11 +9123,40 @@ function ensureCareerSeasonIntegrity() {
           if (match.possession === 'USER' && match.phase === 'PASS_DROPBACK') {
             const playDir = match.driveDir || 1;
             nextX = playDir === 1 ? Math.min(match.los, nextX) : Math.max(match.los, nextX);
+          } else if (isH2HDefPresnapMove) {
+            const playDir = match.driveDir || 1;
+            nextX = playDir === 1 ? Math.max(match.los + 0.6, nextX) : Math.min(match.los - 0.6, nextX);
           }
           userCtrl.x = nextX;
           userCtrl.y = Math.max(1.2, Math.min(FIELD_H - 1.2, userCtrl.y + vy * spd * dt));
         }
         if (userCtrl.jukeTimer > 0) userCtrl.jukeTimer = Math.max(0, userCtrl.jukeTimer - dt);
+        if (userCtrl.diveTimer > 0) userCtrl.diveTimer = Math.max(0, userCtrl.diveTimer - dt);
+      }
+
+      // Head-to-Head Defense Client: interpolate all other 21 players & ball from Offense, publish own defender pos
+      if (match.isHeadToHead && match.possession === 'CPU') {
+        const blend = Math.min(1, dt * 16);
+        match.players.forEach(p => {
+          if (p === userCtrl) return;
+          if (typeof p._netX === 'number' && typeof p._netY === 'number') {
+            p.x += (p._netX - p.x) * blend;
+            p.y += (p._netY - p.y) * blend;
+          }
+        });
+        if (match.phase === 'DEF_LIVE' && match.ball && match.ball.duration > 0) {
+          match.ball.elapsed = Math.min(match.ball.duration, match.ball.elapsed + dt);
+          const t = Math.min(1, match.ball.elapsed / match.ball.duration);
+          match.ball.x = match.ball.startX + (match.ball.targetX - match.ball.startX) * t;
+          match.ball.y = match.ball.startY + (match.ball.targetY - match.ball.startY) * t;
+        }
+        const nowMs = performance.now();
+        const defPublishInterval = userMoved ? 85 : 320;
+        if (nowMs - (match.h2hLastPubAt || 0) >= defPublishInterval) {
+          match.h2hLastPubAt = nowMs;
+          void h2hSyncPublish('defense', isH2HDefPresnapMove ? 'DEF_PRESNAP_MOVE' : 'DEF_TICK');
+        }
+        return;
       }
 
       // Update Offensive AI players
@@ -9301,6 +9537,10 @@ function ensureCareerSeasonIntegrity() {
               match.stats.cpu.passComp += 1;
             }
             updateMobileControls();
+            if (match.isHeadToHead) {
+              match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+              h2hSyncPublish('offense', 'CATCH', { eventSeq: match.h2hEventSeq });
+            }
           } else {
             resolveEndOfPlay(match.los, 'INCOMPLETE');
             return;
@@ -9314,6 +9554,15 @@ function ensureCareerSeasonIntegrity() {
         if (d.side !== 'DEF') return;
         if (d === userCtrl) return;
         if (d.diveTimer > 0) d.diveTimer = Math.max(0, d.diveTimer - dt);
+        if (match.isHeadToHead && match.possession === 'USER' && d.id === match.h2hRemoteDefId && match.h2hRemoteDefX !== null && match.h2hRemoteDefY !== null) {
+          const blend = Math.min(1, dt * 16);
+          d.x += (match.h2hRemoteDefX - d.x) * blend;
+          d.y += (match.h2hRemoteDefY - d.y) * blend;
+          if (match.h2hRemoteDefDive && d.diveTimer <= 0) {
+            d.diveTimer = 0.35;
+          }
+          return;
+        }
 
         const spdMult = match.possession === 'USER' ? match.diff.defSpeedMult : 1.05;
         const rushMult = match.possession === 'USER' ? match.diff.passRushMult : 1.05;
@@ -9542,6 +9791,15 @@ function ensureCareerSeasonIntegrity() {
             resolveEndOfPlay(carrier.x, isPotentialSack ? 'SACK' : 'TACKLED');
             return;
           }
+        }
+      }
+
+      // Head-to-Head Offense Client: stream live positions & ball at ~12 Hz to Defense
+      if (match.isHeadToHead && match.possession === 'USER') {
+        const nowMs = performance.now();
+        if (nowMs - (match.h2hLastPubAt || 0) >= 85) {
+          match.h2hLastPubAt = nowMs;
+          void h2hSyncPublish('offense', 'LIVE_TICK');
         }
       }
     }
@@ -10026,7 +10284,7 @@ function ensureCareerSeasonIntegrity() {
         if (e.repeat) return;
         if (match.phase === 'PRESNAP') {
           hikeBall();
-        } else if (match.phase === 'DEF_PRESNAP') {
+        } else if (match.phase === 'DEF_PRESNAP' && !match.isHeadToHead) {
           snapCpuOffenseBall();
         } else if (match.phase === 'KICKING') {
           lockKickAttempt();
@@ -10040,6 +10298,10 @@ function ensureCareerSeasonIntegrity() {
           if (def) {
             def.diveTimer = 0.38;
             sfx.playClick();
+            if (match.isHeadToHead) {
+              match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+              void h2hSyncPublish('defense', 'DEF_DIVE', { eventSeq: match.h2hEventSeq });
+            }
           }
         }
       }
@@ -10139,6 +10401,10 @@ function ensureCareerSeasonIntegrity() {
       match.selectedDefenderId = next.id;
       sfx.playClick();
       triggerBanner(`CONTROL: ${next.name}`, 850);
+      if (match.isHeadToHead && match.possession === 'CPU') {
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        void h2hSyncPublish('defense', 'DEF_SWITCH', { eventSeq: match.h2hEventSeq });
+      }
     }
 
     canvas.addEventListener('pointermove', (e) => {
@@ -10178,7 +10444,7 @@ function ensureCareerSeasonIntegrity() {
         hikeBall();
         return;
       }
-      if (isMobileTapSnap && match.possession === 'CPU' && match.phase === 'DEF_PRESNAP') {
+      if (isMobileTapSnap && match.possession === 'CPU' && match.phase === 'DEF_PRESNAP' && !match.isHeadToHead) {
         e.preventDefault();
         snapCpuOffenseBall();
         return;
@@ -10219,6 +10485,10 @@ function ensureCareerSeasonIntegrity() {
           match.selectedDefenderId = closest.id;
           sfx.playClick();
           triggerBanner(`CONTROL: ${closest.name}`, 850);
+          if (match.isHeadToHead) {
+            match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+            void h2hSyncPublish('defense', 'DEF_SWITCH', { eventSeq: match.h2hEventSeq });
+          }
         }
       }
     });
@@ -10447,6 +10717,10 @@ function ensureCareerSeasonIntegrity() {
       match.los = puntLandX;
       match.firstDownLine = Math.max(10, Math.min(110, match.los + match.driveDir * 10));
       match.down = 1;
+      if (match.isHeadToHead) {
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        h2hSyncPublish('offense', 'PLAY_OVER', { eventSeq: match.h2hEventSeq, banner: 'PUNTED DOWNFIELD!' });
+      }
       setTimeout(() => beginDefensiveSeries(true), 1200);
     });
 
@@ -10465,6 +10739,35 @@ function ensureCareerSeasonIntegrity() {
       if (match.phase === 'HALFTIME') {
         const boost = match.halftimeBoost ? 10 : 0;
         match.halftimeBoost = false;
+        if (match.isHeadToHead) {
+          // Guest ALWAYS receives the 2nd half kickoff (Host received 1st half kickoff)
+          if (match.h2hPossessionRole !== match.h2hRole) {
+            triggerBanner('WAITING FOR 2ND HALF KICKOFF...', 1500);
+            return;
+          }
+          match.h2hPossessionRole = 'guest';
+          match.h2hPlaySeq = (match.h2hPlaySeq || 1) + 1;
+          match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+          match.h2hOffReady = false;
+          match.h2hDefReady = false;
+          match.driveDir = -1;
+          match.los = 85 - (match.h2hRole === 'guest' ? boost : 0);
+          match.firstDownLine = match.los - 10;
+          match.down = 1;
+          match.quarter = 3;
+          match.clock = 120;
+          updateGameHUD();
+          h2hSyncPublish('offense', 'HANDOFF', {
+            eventSeq: match.h2hEventSeq,
+            banner: '2ND HALF KICKOFF!'
+          });
+          if (match.h2hRole === 'guest') {
+            openPlaycallOverlay();
+          } else {
+            openDefensivePlaycallOverlay();
+          }
+          return;
+        }
         match.driveDir = 1;
         match.los = 35 + boost;
         match.firstDownLine = match.los + 10;
@@ -10671,6 +10974,10 @@ function ensureCareerSeasonIntegrity() {
       if (def) {
         def.diveTimer = 0.38;
         sfx.playClick();
+        if (match.isHeadToHead && match.possession === 'CPU') {
+          match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+          void h2hSyncPublish('defense', 'DEF_DIVE', { eventSeq: match.h2hEventSeq });
+        }
       }
     });
 
@@ -10822,6 +11129,136 @@ function ensureCareerSeasonIntegrity() {
         incorrect,
         finished: Boolean(finished)
       });
+    }
+
+    function h2hUpdateReadyButtonsUI() {
+      if (!match || !match.isHeadToHead) return;
+      const offHike = document.getElementById('btn-hike');
+      const hudOffHike = document.getElementById('btn-hud-off-hike');
+      const defHike = document.getElementById('btn-def-hike');
+      const hudDefHike = document.getElementById('btn-hud-def-hike');
+
+      if (match.possession === 'USER') {
+        const canHike = Boolean(match.h2hDefReady);
+        if (offHike) {
+          offHike.disabled = !canHike;
+          offHike.textContent = canHike ? 'HIKE BALL [SPACE]' : 'WAITING FOR DEFENSE...';
+        }
+        if (hudOffHike) {
+          hudOffHike.disabled = !canHike;
+          hudOffHike.textContent = canHike ? 'HIKE BALL' : 'WAIT DEF...';
+        }
+      } else {
+        if (defHike) {
+          defHike.disabled = true;
+          defHike.textContent = 'WAITING FOR OFFENSE HIKE...';
+        }
+        if (hudDefHike) {
+          hudDefHike.disabled = true;
+          hudDefHike.textContent = 'WAIT HIKE...';
+        }
+      }
+    }
+
+    function h2hSyncPublish(channel, eventKind, extra = {}) {
+      if (!match || !match.isHeadToHead || !window.__h2hBridge?.publishLiveChannel) return Promise.resolve();
+      const hostScore = match.h2hRole === 'host' ? (match.userScore || 0) : (match.cpuScore || 0);
+      const guestScore = match.h2hRole === 'host' ? (match.cpuScore || 0) : (match.userScore || 0);
+      const defPlayer = match.players.find(p => p.id === match.selectedDefenderId) || match.players.find(p => p.side === 'DEF');
+
+      const ballPayload = (match.phase === 'PASS_FLIGHT' && match.ball)
+        ? {
+            active: true,
+            startX: match.ball.startX,
+            startY: match.ball.startY,
+            x: match.ball.x,
+            y: match.ball.y,
+            targetX: match.ball.targetX,
+            targetY: match.ball.targetY,
+            elapsed: match.ball.elapsed,
+            duration: match.ball.duration,
+            arcHeight: match.ball.arcHeight
+          }
+        : { active: false, startX: 0, startY: 0, x: 0, y: 0, targetX: 0, targetY: 0, elapsed: 0, duration: 0, arcHeight: 0 };
+
+      const playersPayload = channel === 'offense'
+        ? (match.players || []).slice(0, 24).map(p => ({
+            id: p.id,
+            x: p.x,
+            y: p.y,
+            b: p.hasBall ? 1 : 0
+          }))
+        : [];
+
+      return window.__h2hBridge.publishLiveChannel(channel, {
+        playSeq: match.h2hPlaySeq || 1,
+        eventSeq: extra.eventSeq ?? (match.h2hEventSeq || 0),
+        eventKind: String(eventKind || ''),
+        possessionRole: match.h2hPossessionRole || 'host',
+        phase: String(match.phase || 'PLAYCALL'),
+        offPlayId: match.currentPlay ? (match.currentPlay.id || '') : '',
+        defConceptKey: channel === 'defense' ? (match.defConceptKey || 'COVER_2') : (match.h2hRemoteDefConceptKey || match.defConceptKey || 'COVER_2'),
+        defFormationId: channel === 'defense' ? (match.defFormationId || '4-3') : (match.h2hRemoteDefFormationId || match.defFormationId || '4-3'),
+        ready: channel === 'offense' ? Boolean(match.h2hOffReady) : Boolean(match.h2hDefReady),
+        driveDir: match.driveDir === -1 ? -1 : 1,
+        los: match.los ?? 35,
+        firstDownLine: match.firstDownLine ?? 45,
+        down: match.down || 1,
+        quarter: match.quarter || 1,
+        clock: match.clock ?? 120,
+        hostScore,
+        guestScore,
+        carrierId: match.ballCarrier ? (match.ballCarrier.id || '') : '',
+        selectedDefId: match.selectedDefenderId || 'LB_1',
+        defX: defPlayer ? defPlayer.x : 50,
+        defY: defPlayer ? defPlayer.y : FIELD_H / 2,
+        defDive: Boolean(defPlayer && defPlayer.diveTimer > 0),
+        ball: ballPayload,
+        players: playersPayload,
+        banner: extra.banner ? String(extra.banner).slice(0, 120) : ''
+      });
+    }
+
+    function h2hAdvanceSameOffensePlay() {
+      if (!match || !match.isHeadToHead) return;
+      match.h2hPlaySeq = (match.h2hPlaySeq || 1) + 1;
+      match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+      match.h2hOffReady = false;
+      match.h2hDefReady = false;
+      match.h2hRemoteDefX = null;
+      match.h2hRemoteDefY = null;
+      h2hSyncPublish('offense', 'NEXT_PLAY', { eventSeq: match.h2hEventSeq });
+      openPlaycallOverlay();
+    }
+
+    function h2hHandOffPossession(keepSpot = false) {
+      if (!match || !match.isHeadToHead) return;
+      const execHandoff = () => {
+        if (!match) return;
+        const nextPossRole = (match.h2hPossessionRole || match.h2hRole) === 'host' ? 'guest' : 'host';
+        match.h2hPossessionRole = nextPossRole;
+        match.h2hPlaySeq = (match.h2hPlaySeq || 1) + 1;
+        match.h2hEventSeq = (match.h2hEventSeq || 0) + 1;
+        match.h2hOffReady = false;
+        match.h2hDefReady = false;
+        match.h2hRemoteDefX = null;
+        match.h2hRemoteDefY = null;
+        if (!keepSpot) {
+          const nextDir = nextPossRole === 'host' ? 1 : -1;
+          match.driveDir = nextDir;
+          match.los = nextDir === 1 ? 35 : 85;
+          match.firstDownLine = match.los + nextDir * 10;
+          match.down = 1;
+        }
+        updateGameHUD();
+        h2hSyncPublish('offense', 'HANDOFF', {
+          eventSeq: match.h2hEventSeq,
+          banner: 'CHANGE OF POSSESSION!'
+        });
+        openDefensivePlaycallOverlay();
+      };
+      if (checkQuarterEnd(execHandoff)) return;
+      execHandoff();
     }
 
     function cleanupH2HMatchUi() {
@@ -11021,9 +11458,10 @@ function ensureCareerSeasonIntegrity() {
       const rev = match.stats?.review || { asked: 0, correct: 0 };
       const myCorr = rev.correct || 0;
       const myInc = Math.max(0, (rev.asked || 0) - myCorr);
+      const roleBanner = match.possession === 'USER' ? 'OFFENSE' : 'DEFENSE';
 
       document.getElementById('h2h-hud-code').textContent = match.h2hRoomCode || '-----';
-      document.getElementById('h2h-hud-round').textContent = `RD ${match.h2hRound || 1}`;
+      document.getElementById('h2h-hud-round').textContent = `RD ${match.h2hRound || 1} • ${roleBanner}`;
       document.getElementById('h2h-hud-me').textContent =
         `YOU (${match.userTeam.id}): ${match.userScore} PTS (✓${myCorr}/✗${myInc})`;
 
@@ -11031,14 +11469,13 @@ function ensureCareerSeasonIntegrity() {
         const oppIsGuest = role === 'host';
         const oppName = oppIsGuest ? (room.guestName || 'OPPONENT') : (room.hostName || 'OPPONENT');
         const oppTeam = oppIsGuest ? (room.guestTeamId || match.cpuTeam.id) : (room.hostTeamId || match.cpuTeam.id);
-        const oppScore = oppIsGuest ? (room.guestScore || 0) : (room.hostScore || 0);
-        const oppQ = oppIsGuest ? (room.guestQuarter || 1) : (room.hostQuarter || 1);
+        const oppScore = match.cpuScore || 0;
         const oppCorr = oppIsGuest ? (room.guestCorrect || 0) : (room.hostCorrect || 0);
         const oppInc = oppIsGuest ? (room.guestIncorrect || 0) : (room.hostIncorrect || 0);
         const oppFin = oppIsGuest ? Boolean(room.guestFinished) : Boolean(room.hostFinished);
         document.getElementById('h2h-hud-opp').textContent =
-          `${oppName} (${oppTeam}): ${oppScore} PTS (${oppFin ? 'FINAL' : `Q${oppQ}`} • ✓${oppCorr}/✗${oppInc})`;
-        document.getElementById('h2h-hud-status').textContent = oppFin ? 'OPPONENT FINISHED' : 'LIVE SYNC ON';
+          `${oppName} (${oppTeam}): ${oppScore} PTS (${oppFin ? 'FINAL' : `Q${match.quarter}`} • ✓${oppCorr}/✗${oppInc})`;
+        document.getElementById('h2h-hud-status').textContent = oppFin ? 'FINAL' : 'LIVE PVP SYNC';
       }
     }
 
@@ -11232,17 +11669,30 @@ function ensureCareerSeasonIntegrity() {
             (!activeQuestionState || activeQuestionState.triggerType !== 'H2H_PREGAME')) {
           h2hStartedGameplayKey = key;
           document.getElementById('overlay-h2h-sync')?.classList.add('hidden');
-          const bonusYds = Math.min(15, (match.h2hPregameCorrect || 0) * 5);
-          match.los = 35 + bonusYds;
+          const hostBonusYds = Math.min(15, (room.hostCorrect || 0) * 5);
+          match.h2hPossessionRole = 'host';
+          match.h2hPlaySeq = 1;
+          match.h2hEventSeq = 0;
+          match.h2hOffReady = false;
+          match.h2hDefReady = false;
+          match.driveDir = 1;
+          match.los = 35 + hostBonusYds;
           match.firstDownLine = match.los + 10;
+          match.down = 1;
           match.stamina = 100;
           sfx.playTouchdown();
           updateGameHUD();
-          openPlaycallOverlay();
-          triggerBanner(
-            bonusYds > 0 ? `FAIR START! +${bonusYds} YD KICKOFF BOOST!` : 'FAIR START! PLAY BALL!',
-            1500
-          );
+          updateH2HScoreboardStrip(room);
+          if (role === 'host') {
+            openPlaycallOverlay();
+            triggerBanner(
+              hostBonusYds > 0 ? `YOUR BALL! +${hostBonusYds} YD KICKOFF BOOST!` : 'YOUR BALL! CALL PLAY!',
+              1500
+            );
+          } else {
+            openDefensivePlaycallOverlay();
+            triggerBanner('DEFENSE! STOP PLAYER 1!', 1500);
+          }
         }
       }
 
@@ -11251,6 +11701,232 @@ function ensureCareerSeasonIntegrity() {
         updateH2HScoreboardStrip(room);
         if (match.phase === 'POSTGAME') {
           renderH2HPostgamePanel(room);
+        }
+      }
+    }
+
+    function applyH2HOpponentLiveScores(data) {
+      if (!match || !match.isHeadToHead || !data) return;
+      const myNew = match.h2hRole === 'host' ? Number(data.hostScore ?? match.userScore) : Number(data.guestScore ?? match.userScore);
+      const oppNew = match.h2hRole === 'host' ? Number(data.guestScore ?? match.cpuScore) : Number(data.hostScore ?? match.cpuScore);
+      const myScoreIncreased = myNew > (match.userScore || 0);
+      match.userScore = Math.max(0, Math.trunc(myNew));
+      match.cpuScore = Math.max(0, Math.trunc(oppNew));
+      if (myScoreIncreased) {
+        syncH2HStateNow(false);
+      }
+      updateGameHUD();
+      updateH2HScoreboardStrip();
+    }
+
+    function handleHeadToHeadLiveUpdate(channel, data) {
+      if (!match || !match.isHeadToHead || !data) return;
+
+      // 1. Defense receiving live updates from Offense
+      if (channel === 'offense') {
+        if ((data.seq || 0) < (match.h2hLastOffSeqSeen || 0)) return;
+        match.h2hLastOffSeqSeen = data.seq || 0;
+
+        // Always allow HANDOFF / GAME_OVER / HALFTIME / NEXT_PLAY events to synchronize state cleanly
+        const ev = data.eventKind || '';
+        const isNewEv = (data.eventSeq || 0) > (match.h2hLastOffEventSeen || 0);
+        if (isNewEv) match.h2hLastOffEventSeen = data.eventSeq || 0;
+
+        if (isNewEv && ev === 'GAME_OVER') {
+          applyH2HOpponentLiveScores(data);
+          match.quarter = 4;
+          match.clock = 0;
+          updateGameHUD();
+          finishMatch();
+          return;
+        }
+
+        if (isNewEv && ev === 'HALFTIME') {
+          applyH2HOpponentLiveScores(data);
+          match.quarter = 3;
+          match.clock = 120;
+          match.phase = 'HALFTIME';
+          ['overlay-playcall', 'overlay-def-playcall', 'overlay-presnap', 'overlay-def-presnap', 'overlay-kick', 'mobile-controls', 'touch-joystick-zone'].forEach(id => {
+            document.getElementById(id)?.classList.add('hidden');
+          });
+          document.getElementById('sim-title').textContent = 'HALFTIME REPORT';
+          document.getElementById('sim-log').innerHTML = `
+            <p class="text-yellow-300">${match.userTeam.id} ${match.userScore} — ${match.cpuScore} ${match.cpuTeam.id}</p>
+            <p class="text-emerald-400">2ND HALF KICKOFF — RECEIVING TEAM GETS BALL!</p>
+          `;
+          document.getElementById('overlay-sim').classList.remove('hidden');
+          updateGameHUD();
+          return;
+        }
+
+        if (isNewEv && ev === 'HANDOFF') {
+          document.getElementById('overlay-sim')?.classList.add('hidden');
+          match.h2hPossessionRole = data.possessionRole;
+          match.h2hPlaySeq = data.playSeq || ((match.h2hPlaySeq || 1) + 1);
+          match.h2hOffReady = false;
+          match.h2hDefReady = false;
+          match.h2hRemoteDefX = null;
+          match.h2hRemoteDefY = null;
+          match.driveDir = data.driveDir === -1 ? -1 : 1;
+          match.los = data.los ?? 35;
+          match.firstDownLine = data.firstDownLine ?? (match.los + match.driveDir * 10);
+          match.down = data.down || 1;
+          match.quarter = data.quarter || match.quarter;
+          match.clock = data.clock ?? match.clock;
+          applyH2HOpponentLiveScores(data);
+          if (data.possessionRole === match.h2hRole) {
+            sfx.playCatch();
+            openPlaycallOverlay();
+            triggerBanner('YOUR BALL! CALL PLAY!', 1300);
+          } else {
+            openDefensivePlaycallOverlay();
+          }
+          return;
+        }
+
+        // Ignore offense packets if we are currently on Offense
+        if (match.possession === 'USER') return;
+
+        // Apply scoreboard, clock & situation from Offense
+        match.h2hPossessionRole = data.possessionRole;
+        match.driveDir = data.driveDir === -1 ? -1 : 1;
+        match.los = data.los ?? match.los;
+        match.firstDownLine = data.firstDownLine ?? match.firstDownLine;
+        match.down = data.down || match.down;
+        match.quarter = data.quarter || match.quarter;
+        match.clock = data.clock ?? match.clock;
+        if (data.offPlayId) match.h2hRemoteOffPlayId = data.offPlayId;
+        applyH2HOpponentLiveScores(data);
+
+        if (isNewEv && ev === 'NEXT_PLAY') {
+          document.getElementById('overlay-sim')?.classList.add('hidden');
+          match.h2hPlaySeq = data.playSeq || ((match.h2hPlaySeq || 1) + 1);
+          match.h2hOffReady = false;
+          match.h2hDefReady = false;
+          match.h2hRemoteDefX = null;
+          match.h2hRemoteDefY = null;
+          openDefensivePlaycallOverlay();
+          return;
+        }
+
+        if (isNewEv && ev === 'QUARTER_WAIT') {
+          if (data.banner) triggerBanner(data.banner, 1800);
+          return;
+        }
+
+        // Sync Offense formation / player coordinates into local _netX/_netY targets
+        if (Array.isArray(data.players) && data.players.length > 0) {
+          if (match.players.length === 0 && match.defConceptKey) {
+            const refPlay = (data.offPlayId && PLAYBOOK.find(p => p.id === data.offPlayId)) || PLAYBOOK[0];
+            setupPlayersForPlay(refPlay, 'CPU', match.defConceptKey, match.defFormationId || '4-3');
+          }
+          data.players.forEach(np => {
+            if (!np || !np.id) return;
+            const localP = match.players.find(lp => lp.id === np.id);
+            if (!localP) return;
+            localP.hasBall = Boolean(np.b);
+            if (localP.id === match.selectedDefenderId && (match.phase === 'DEF_PRESNAP' || match.phase === 'DEF_LIVE')) {
+              return;
+            }
+            localP._netX = np.x;
+            localP._netY = np.y;
+            if (match.phase === 'DEF_PRESNAP' || match.phase === 'DEF_PLAYCALL' || ev === 'SNAP' || ev === 'OFF_PRESNAP' || ev === 'PLAY_OVER') {
+              localP.x = np.x;
+              localP.y = np.y;
+            }
+          });
+          match.ballCarrier = data.carrierId ? (match.players.find(lp => lp.id === data.carrierId) || null) : null;
+        }
+
+        if (data.ball && data.ball.active) {
+          match.ball = {
+            startX: data.ball.startX,
+            startY: data.ball.startY,
+            x: data.ball.x,
+            y: data.ball.y,
+            targetX: data.ball.targetX,
+            targetY: data.ball.targetY,
+            elapsed: data.ball.elapsed,
+            duration: Math.max(0.1, data.ball.duration || 0.5),
+            arcHeight: data.ball.arcHeight || 2
+          };
+        } else {
+          match.ball = null;
+        }
+
+        if (isNewEv && ev === 'SNAP' && match.phase === 'DEF_PRESNAP') {
+          sfx.playWhistle();
+          document.getElementById('overlay-def-presnap')?.classList.add('hidden');
+          match.phase = 'DEF_LIVE';
+          match.playClock = 0;
+          updateMobileControls();
+        } else if (isNewEv && ev === 'THROW') {
+          sfx.playThrow();
+        } else if (isNewEv && ev === 'CATCH') {
+          sfx.playCatch();
+        } else if (isNewEv && ev === 'SCRAMBLE' && data.banner) {
+          triggerBanner(data.banner, 1000);
+        } else if (isNewEv && (ev === 'PLAY_OVER' || ev === 'KICK_RESULT')) {
+          match.phase = 'PLAY_OVER';
+          match.ball = null;
+          updateMobileControls();
+          if (data.banner) {
+            if (data.banner.includes('TOUCHDOWN')) sfx.playTouchdown();
+            else if (data.banner.includes('INTERCEPT') || data.banner.includes('FUMBLE') || data.banner.includes('TURNOVER')) sfx.playTurnover();
+            else if (data.banner.includes('SACK') || data.banner.includes('YARDS')) sfx.playTackle();
+            else sfx.playWhistle();
+            triggerBanner(data.banner, 1250);
+          }
+        }
+        return;
+      }
+
+      // 2. Offense receiving live defender movement & defensive playcall from Defense
+      if (channel === 'defense') {
+        if ((data.seq || 0) < (match.h2hLastDefSeqSeen || 0)) return;
+        match.h2hLastDefSeqSeen = data.seq || 0;
+        if (match.possession !== 'USER') return;
+        if ((data.playSeq || 1) !== (match.h2hPlaySeq || 1)) return;
+
+        const ev = data.eventKind || '';
+        const isNewEv = (data.eventSeq || 0) > (match.h2hLastDefEventSeen || 0);
+        if (isNewEv) match.h2hLastDefEventSeen = data.eventSeq || 0;
+
+        match.h2hRemoteDefId = data.selectedDefId || 'LB_1';
+        match.h2hRemoteDefX = typeof data.defX === 'number' ? data.defX : null;
+        match.h2hRemoteDefY = typeof data.defY === 'number' ? data.defY : null;
+        match.h2hRemoteDefDive = Boolean(data.defDive);
+
+        if (ev === 'DEF_PLAYCALL' || !data.ready) {
+          match.h2hDefReady = false;
+          h2hUpdateReadyButtonsUI();
+          if (match.phase === 'PLAYCALL') renderOffensivePlaybookUI();
+          return;
+        }
+
+        const defChanged = (
+          data.defConceptKey !== match.h2hRemoteDefConceptKey ||
+          data.defFormationId !== match.h2hRemoteDefFormationId ||
+          !match.h2hDefReady
+        );
+        match.h2hDefReady = Boolean(data.ready);
+        if (data.defConceptKey) match.h2hRemoteDefConceptKey = data.defConceptKey;
+        if (data.defFormationId) match.h2hRemoteDefFormationId = data.defFormationId;
+        match.cpuPreSnapShell = match.h2hRemoteDefConceptKey || 'COVER_2';
+
+        if (match.phase === 'PLAYCALL') {
+          renderOffensivePlaybookUI();
+        } else if (match.phase === 'PRESNAP') {
+          if (defChanged && match.currentPlay) {
+            setupPlayersForPlay(match.currentPlay, 'USER', match.h2hRemoteDefConceptKey || 'COVER_2', match.h2hRemoteDefFormationId || '4-3');
+            if (match.h2hRemoteDefX !== null && match.h2hRemoteDefY !== null) {
+              const remDef = match.players.find(d => d.side === 'DEF' && d.id === match.h2hRemoteDefId);
+              if (remDef) { remDef.x = match.h2hRemoteDefX; remDef.y = match.h2hRemoteDefY; }
+            }
+            h2hSyncPublish('offense', 'OFF_PRESNAP');
+            showToast('DEFENSE READY — PRESS [SPACE] TO HIKE!');
+          }
+          h2hUpdateReadyButtonsUI();
         }
       }
     }
@@ -11507,6 +12183,11 @@ function ensureCareerSeasonIntegrity() {
       if (window.__h2hBridge && typeof window.__h2hBridge.subscribe === 'function') {
         window.__h2hBridge.subscribe((room, role) => {
           handleHeadToHeadRoomUpdate(room, role);
+        });
+      }
+      if (window.__h2hBridge && typeof window.__h2hBridge.subscribeLive === 'function') {
+        window.__h2hBridge.subscribeLive((channel, data) => {
+          handleHeadToHeadLiveUpdate(channel, data);
         });
       }
       requestAnimationFrame(gameLoop);

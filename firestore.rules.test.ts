@@ -231,5 +231,25 @@ export const DIRTY_DOZEN_PAYLOADS: DirtyDozenScenario[] = [
     emailVerified: false,
     expectedOutcome: 'PERMISSION_DENIED',
   },
+  {
+    id: 14,
+    name: 'Unauthorized / Orphaned Head-to-Head Live Channel Write',
+    collectionPath: '/headToHeadRooms/ABCDE/live/offense',
+    operation: 'create',
+    actorUid: null,
+    emailVerified: false,
+    payload: {
+      channel: 'offense',
+      senderClientId: 'h2h_INTRUDER99',
+      seq: 1,
+      playSeq: 1,
+      eventSeq: 1,
+      eventKind: 'SNAP',
+      possessionRole: 'host',
+      phase: 'PASS_DROPBACK',
+      updatedAt: 'REQUEST_TIME',
+    },
+    expectedOutcome: 'PERMISSION_DENIED',
+  },
 ];
 
